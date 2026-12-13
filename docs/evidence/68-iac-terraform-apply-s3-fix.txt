@@ -1,0 +1,51 @@
+$ cd terraform && terraform apply -input=false -no-color tfplan
+2026-12-13 13:35:25 UTC
+terraform_data.backups_bucket: Creating...
+terraform_data.backups_bucket: Provisioning with 'local-exec'...
+terraform_data.backups_bucket (local-exec): Executing: ["PowerShell" "-NoProfile" "-NonInteractive" "-ExecutionPolicy" "Bypass" "-Command" "& './scripts/s3_bucket.ps1' -Action create -Bucket 'dv-aibol-amantai-8254-backups-633116844163' -Region 'us-east-1' -Prefix 'dv-aibol-amantai-8254'; exit $LASTEXITCODE"]
+terraform_data.backups_bucket (local-exec): bucket dv-aibol-amantai-8254-backups-633116844163 already exists: taking it under management, nothing deleted
+terraform_data.backups_bucket (local-exec): tagged bucket dv-aibol-amantai-8254-backups-633116844163
+terraform_data.backups_bucket: Creation complete after 6s [id=7831e5d3-9bbf-3ec4-9192-27f6a433914f]
+aws_s3_bucket_ownership_controls.backups: Creating...
+aws_s3_bucket_versioning.backups: Creating...
+aws_s3_bucket_public_access_block.backups: Creating...
+aws_s3_bucket_server_side_encryption_configuration.backups: Creating...
+aws_s3_bucket_public_access_block.backups: Creation complete after 2s [id=dv-aibol-amantai-8254-backups-633116844163]
+aws_s3_bucket_ownership_controls.backups: Creation complete after 2s [id=dv-aibol-amantai-8254-backups-633116844163]
+aws_s3_bucket_policy.backups_tls_only: Creating...
+aws_s3_bucket_server_side_encryption_configuration.backups: Creation complete after 2s [id=dv-aibol-amantai-8254-backups-633116844163]
+aws_s3_bucket_policy.backups_tls_only: Creation complete after 1s [id=dv-aibol-amantai-8254-backups-633116844163]
+aws_s3_bucket_versioning.backups: Creation complete after 3s [id=dv-aibol-amantai-8254-backups-633116844163]
+aws_s3_bucket_lifecycle_configuration.backups: Creating...
+aws_s3_bucket_lifecycle_configuration.backups: Still creating... [00m10s elapsed]
+aws_s3_bucket_lifecycle_configuration.backups: Still creating... [00m20s elapsed]
+aws_s3_bucket_lifecycle_configuration.backups: Still creating... [00m30s elapsed]
+aws_s3_bucket_lifecycle_configuration.backups: Still creating... [00m40s elapsed]
+aws_s3_bucket_lifecycle_configuration.backups: Still creating... [00m50s elapsed]
+aws_s3_bucket_lifecycle_configuration.backups: Creation complete after 58s [id=dv-aibol-amantai-8254-backups-633116844163]
+
+Apply complete! Resources: 7 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+app_url = "http://34-229-227-252.nip.io"
+backup_bucket = "dv-aibol-amantai-8254-backups-633116844163"
+data_volume_id = "vol-07c02a409e1e626b9"
+ecr_repository_url = "633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app"
+instance_id = "i-03dcb2a55ca51ff6e"
+instance_private_ip = "10.148.1.223"
+instance_public_ip = "34.229.227.252"
+private_subnet_id = "subnet-048535272ab6331ea"
+public_subnet_id = "subnet-06f5871732dd93968"
+secret_names = [
+  "dv-aibol-amantai-8254/app-secret-key",
+  "dv-aibol-amantai-8254/grafana-admin-password",
+  "dv-aibol-amantai-8254/mysql-admin-password",
+  "dv-aibol-amantai-8254/mysql-app-ro-password",
+  "dv-aibol-amantai-8254/mysql-app-rw-password",
+  "dv-aibol-amantai-8254/mysql-root-password",
+]
+security_group_id = "sg-0e0086db0a98dec21"
+ssm_connect_command = "aws ssm start-session --target i-03dcb2a55ca51ff6e --region us-east-1"
+vpc_id = "vpc-02f4aa99c00b1ea77"
+[exit code: 0]

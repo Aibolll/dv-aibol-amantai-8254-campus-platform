@@ -96,6 +96,17 @@ variable "instance_profile_name" {
   default     = "LabInstanceProfile"
 }
 
+variable "local_exec_powershell" {
+  description = "PowerShell executable for local-exec (S3 bucket create/delete): \"PowerShell\" on Windows, \"pwsh\" on Linux/macOS. Never relies on bash from PATH."
+  type        = string
+  default     = "PowerShell"
+
+  validation {
+    condition     = contains(["PowerShell", "pwsh"], var.local_exec_powershell)
+    error_message = "local_exec_powershell must be \"PowerShell\" (Windows) or \"pwsh\" (Linux/macOS)."
+  }
+}
+
 variable "backup_retention_days" {
   description = "Variant: S3 lifecycle expiration for MySQL backups."
   type        = number

@@ -46,8 +46,10 @@ _TODO: ops/backup.sh, ops/restore.sh, ops/healthcheck.sh, CronJob, user-data boo
 | [#5](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/5) passphrases without digits | `feat/passphrase-no-digit` | [#6](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/6) `feat: accept passphrases without digits` | **blocked** by gate `password-policy`, then fixed in the same PR (see §9); merged (squash, `b4a2482`) |
 | — (evidence-only change) | `docs/evidence-11-12` | [#7](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/7) `docs: evidence 11, 12, 61 screenshots` | merged (squash, `da15a79`), all 6 checks green |
 | [#8](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/8) terraform infra | `feat/terraform-infra` | [#9](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/9) `feat(terraform): VPC, SG, k3s EC2, ECR, S3 backups, secrets` | merged (squash, `711826c`), all 6 checks green |
+| — (docs only) | `docs/report-evidence-update` | [#10](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/10) `docs: report progress and screenshot plan` | merged (squash, `22d19e1`), all 6 checks green |
+| [#11](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/11) AMI owner typo + S3 bucket blocked by lab SCP | `fix/terraform-ami-owner`, `fix/terraform-s3-lab-scp` | [#12](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/12) `fix(terraform): …` (2 commits) | see §13, ADR 0002 |
 
-Progress: **5 of ≥ 8** merged PRs (2, 4, 6, 7, 9); issues #1, #3, #5, #8 closed by their PRs.
+Progress: **6 of ≥ 8** merged PRs (2, 4, 6, 7, 9, 10) before PR #12; issues #1, #3, #5, #8 closed by their PRs.
 
 **Branch protection on `main`** (set via GitHub API, evidence `04-git-branch-protection.txt`, screenshot `05-git-branch-protection.png`):
 
@@ -93,13 +95,16 @@ The private subnet holds **no instances** (honest note): with a single k3s node 
 
 **Node identity.** The EC2 instance uses the existing `LabInstanceProfile` (`LabRole`) via a data source; there are no `aws_iam_*` resources and no access keys on the VM. IMDSv2 is required (hop limit 2 so the in-cluster ECR token refresher can use the role).
 
-_TODO after apply: `20-network-vpc-subnets-routes.txt`, `21-network-security-groups.txt`, `22-network-mysql-unreachable.txt`, `23-network-node-identity-no-keys.txt`._
+Console screenshots: `63-network-vpc-resource-map.png` (VPC resource map: 2 subnets, route tables, IGW), `64-network-sg-inbound-rules.png` (only 443, 80 public + VPC CIDR; no 22, no 3306), `65-network-ec2-instance-role.png` (t3.medium, IAM role **LabRole**, **IMDSv2 Required**, private IP 10.148.1.223).
+
+_TODO: `20-network-vpc-subnets-routes.txt`, `21-network-security-groups.txt`, `22-network-mysql-unreachable.txt`, `23-network-node-identity-no-keys.txt`._
 
 ## 5. Docker and registry
 - Multi-stage `Dockerfile`, non-root user `app` (uid 10001), HEALTHCHECK on `/healthz`.
 - Local dev: `compose.yaml` runs the app + MySQL 8.4.6; MySQL port is not published to the host.
 - Evidence: `01-docker-compose-ps.txt`, `02-docker-compose-healthz-readyz.txt`, `03-docker-compose-booths-api.txt`.
-- _TODO: image size, `id`, ECR tags (SHA + semver)._
+- ECR repository `dv-aibol-amantai-8254-app` (Terraform): **Tag immutability: Immutable**, **Scan on push**, encryption **AES-256**, lifecycle policy **1 rule** (keep last 30 images) — screenshot `69-docker-ecr-repo.png`.
+- _TODO: image size + `id` (24), `docker history` (25), ECR tags git SHA + semver (26)._
 
 ## 6. Orchestration (k3s)
 _TODO_
@@ -161,7 +166,7 @@ Code in `terraform/` (Terraform ≥ 1.6, tested with 1.17.3; providers `hashicor
 | Compute + k3s | `aws_instance` (t3.medium, Ubuntu 24.04), user-data `user_data.sh.tftpl` | `LabInstanceProfile`, IMDSv2, encrypted gp3, k3s `v1.36.7+k3s1` as systemd service |
 | PVC storage | `aws_ebs_volume` + `aws_volume_attachment` | separate encrypted 20 GB gp3 for MySQL/Prometheus/Loki data |
 | Registry | `aws_ecr_repository` + lifecycle policy | IMMUTABLE tags (SHA + semver, no overwrite), scan on push |
-| Backups | `aws_s3_bucket` + versioning, SSE (AES256), public access block, ownership, TLS-only policy, lifecycle | expiration **30 days** (current + noncurrent) |
+| Backups | `terraform_data.backups_bucket` (bucket created by AWS CLI, see below) + `aws_s3_bucket_versioning`, `_server_side_encryption_configuration` (AES256), `_public_access_block`, `_ownership_controls`, `_lifecycle_configuration`, `aws_s3_bucket_policy` (TLS only) | expiration **30 days** (current + noncurrent, entire bucket) |
 | Secrets | `aws_secretsmanager_secret` + version, `random_password` | 6 secrets `dv-aibol-amantai-8254/*`, 16+ chars, no symbol; `ignore_changes` so rotation happens outside Terraform; `recovery_window_in_days = 0` for destroy/re-apply |
 
 **Lab guardrails in code:** region validated to `us-east-1`; instance type validated to nano…large; total EBS validated ≤ 100 GB; no `aws_iam_*`; no NAT, ALB or Elastic IP.
@@ -170,17 +175,33 @@ Code in `terraform/` (Terraform ≥ 1.6, tested with 1.17.3; providers `hashicor
 
 **IaC scan:** `trivy config` in CI job `iac-scan` covers `terraform/`; 0 HIGH/CRITICAL after two documented exceptions in `.trivyignore.yaml` (AWS-0104 egress, AWS-0132 CMK).
 
-_TODO: `17-iac-terraform-plan.txt`, `18-iac-terraform-apply.txt`, `19-iac-terraform-plan-clean.txt`, `54-iac-destroy-reapply.txt`._
+**Apply log (2026-12-13, session start 13:19 UTC).**
+
+| Step | Result | Evidence |
+|---|---|---|
+| `terraform plan` | first run failed: AMI owner typo (`099720108477` instead of Canonical `099720109477`); fixed, plan **44 to add**, every name with the prefix, secrets shown as `(sensitive value)` | `17-iac-terraform-plan.txt` |
+| `terraform apply tfplan` | VPC, subnets, RTs, SG, EC2, EBS, ECR, 6 secrets created; **`aws_s3_bucket` failed**: Learner Lab SCP explicitly denies `s3:GetBucketObjectLockConfiguration`, which the AWS provider reads on create and every refresh | `18-iac-terraform-apply.txt` |
+| fix (ADR 0002) | bucket created/adopted by `terraform_data` + `scripts/s3_bucket.ps1` (AWS CLI, idempotent, destroy provisioner empties all versions); tainted `aws_s3_bucket.backups` removed with `terraform state rm` (state only, bucket empty: 0 versions); 6 bucket settings stay Terraform resources | `68-iac-terraform-apply-s3-fix.txt` (7 added, 0 destroyed) |
+| `terraform plan -detailed-exitcode` | **No changes**, exit 0 | `19-iac-terraform-plan-clean.txt` |
+| S3 settings check | lifecycle 30 d (current + noncurrent), versioning Enabled, AES256, public access block, BucketOwnerEnforced, TLS-only policy | `39-db-s3-lifecycle.txt`, `66-db-s3-lifecycle-rule.png`, `70-db-s3-versioning.png` |
+| console | ECR, Secrets Manager names | `69-docker-ecr-repo.png`, `67-secrets-manager-names.png` |
+
+`local-exec` uses PowerShell (`var.local_exec_powershell` = `PowerShell` on Windows, `pwsh` on Linux), never `bash` from PATH (on Windows that can be WSL).
+
+_TODO: `54-iac-destroy-reapply.txt`._
 
 ## 14. Architecture decisions (ADRs)
 | ADR | Decision |
 |---|---|
 | [0001](docs/adr/0001-single-node-k3s-on-ec2.md) | single-node k3s on one EC2 t3.medium, no NAT, MySQL inside the cluster, private subnet empty |
+| [0002](docs/adr/0002-s3-bucket-via-cli-lab-scp.md) | S3 backup bucket created through the AWS CLI (`terraform_data`), because the lab SCP blocks `s3:GetBucketObjectLockConfiguration`; all bucket settings stay Terraform resources |
 
-_TODO: 0002 Loki + Alloy, 0003 how secrets reach pods, 0004 backup strategy._
+_TODO: 0003 Loki + Alloy, 0004 how secrets reach pods, 0005 backup strategy._
 
 ## 15. Cost and teardown
-_TODO: Pricing Calculator estimate, COST_LOG.md summary, terraform destroy output._
+AWS Pricing Calculator (screenshot `55-docs-cost-estimate.png`), us-east-1, if everything ran 24/7: Amazon EC2 (t3.medium + EBS) **$34.37/month** + AWS Secrets Manager (6 secrets) **$2.40/month** = **$36.77/month** ($441.24 for 12 months). Real lab usage is far lower because the instance runs only during sessions (≈ $0.056/h up, ≈ $0.009/h stopped; see `COST_LOG.md`).
+
+_TODO: COST_LOG summary, final `terraform destroy` output (56)._
 
 ## 16. Reflection
 _TODO: what went well, what was hard, what I would change, external sources used, AI usage._
