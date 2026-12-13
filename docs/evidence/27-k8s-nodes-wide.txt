@@ -1,0 +1,35 @@
+$ ops/node_exec.sh <<EOF  (k3s --version; kubectl get nodes -o wide; get pods -A; bootstrap log; data volume; k3s config)
+2026-12-13 14:03:17 UTC
+k3s version v1.36.7+k3s1 (d20a2d79)
+enabled
+active
+NAME                               STATUS   ROLES           AGE   VERSION        INTERNAL-IP    EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION           CONTAINER-RUNTIME
+dv-aibol-amantai-8254-k3s-server   Ready    control-plane   42m   v1.36.7+k3s1   10.148.1.223   <none>        Ubuntu 24.04.5 LTS   7.0.0-1021-aws (amd64)   containerd://2.3.7-k3s1.36
+NAMESPACE     NAME                                      READY   STATUS      RESTARTS      AGE   IP          NODE                               NOMINATED NODE   READINESS GATES
+kube-system   coredns-967bdb7cf-ttscc                   1/1     Running     0             42m   10.42.0.2   dv-aibol-amantai-8254-k3s-server   <none>           <none>
+kube-system   helm-install-traefik-6dgzj                0/1     Completed   3 (41m ago)   42m   10.42.0.4   dv-aibol-amantai-8254-k3s-server   <none>           <none>
+kube-system   helm-install-traefik-crd-m67gb            0/1     Completed   0             42m   10.42.0.6   dv-aibol-amantai-8254-k3s-server   <none>           <none>
+kube-system   local-path-provisioner-5598c9cb4c-rlr24   1/1     Running     0             42m   10.42.0.3   dv-aibol-amantai-8254-k3s-server   <none>           <none>
+kube-system   metrics-server-5cf8b8b795-266q7           1/1     Running     0             42m   10.42.0.5   dv-aibol-amantai-8254-k3s-server   <none>           <none>
+kube-system   svclb-traefik-a8145471-rjlx7              2/2     Running     0             40m   10.42.0.7   dv-aibol-amantai-8254-k3s-server   <none>           <none>
+kube-system   traefik-56c89576bd-dwlzd                  1/1     Running     0             40m   10.42.0.8   dv-aibol-amantai-8254-k3s-server   <none>           <none>
+== bootstrap log (head/tail) ==
+bootstrap start: 2026-12-13T13:19:47Z
+Hit:1 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble InRelease
+Get:2 http://us-east-1.ec2.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]
+...
+[INFO]  systemd: Starting k3s
+NAME                               STATUS   ROLES           AGE   VERSION        INTERNAL-IP    EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION           CONTAINER-RUNTIME
+dv-aibol-amantai-8254-k3s-server   Ready    control-plane   9s    v1.36.7+k3s1   10.148.1.223   <none>        Ubuntu 24.04.5 LTS   7.0.0-1021-aws (amd64)   containerd://2.3.7-k3s1.36
+bootstrap done: 2026-12-13T13:20:57Z
+== storage ==
+TARGET        SOURCE       FSTYPE  SIZE
+/mnt/k3s-data /dev/nvme1n1 ext4   19.5G
+node-name: dv-aibol-amantai-8254-k3s-server
+default-local-storage-path: /mnt/k3s-data/local-path
+secrets-encryption: true
+               total        used        free      shared  buff/cache   available
+Mem:            3832        1175         680           3        2251        2656
+
+[ssm status: Success, remote exit code: 0]
+[exit code: 0]

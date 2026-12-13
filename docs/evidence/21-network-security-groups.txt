@@ -1,0 +1,23 @@
+$ aws ec2 describe-security-group-rules --filters Name=group-id,Values=sg-0e0086db0a98dec21 --query 'SecurityGroupRules[].{Name:Tags[?Key==`Name`]|[0].Value,Egress:IsEgress,Proto:IpProtocol,From:FromPort,To:ToPort,Cidr:CidrIpv4}' --output table; echo 'rules with port 3306, 22 or 6443:'; aws ec2 describe-security-group-rules --filters Name=group-id,Values=sg-0e0086db0a98dec21 --query 'length(SecurityGroupRules[?FromPort==`3306`||FromPort==`22`||FromPort==`6443`])' --output text; echo 'default SG rules (locked):'; aws ec2 describe-security-groups --group-ids sg-0b8b7d8572c56f554 --query 'SecurityGroups[0].{Name:Tags[?Key==`Name`]|[0].Value,Inbound:length(IpPermissions),Outbound:length(IpPermissionsEgress)}' --output table
+2026-12-13 13:56:32 UTC
+------------------------------------------------------------------------------------------------
+|                                  DescribeSecurityGroupRules                                  |
++---------------+---------+-------+-------------------------------------------+--------+-------+
+|     Cidr      | Egress  | From  |                   Name                    | Proto  |  To   |
++---------------+---------+-------+-------------------------------------------+--------+-------+
+|  0.0.0.0/0    |  False  |  443  |  dv-aibol-amantai-8254-sg-rule-https      |  tcp   |  443  |
+|  0.0.0.0/0    |  False  |  80   |  dv-aibol-amantai-8254-sg-rule-http       |  tcp   |  80   |
+|  10.148.0.0/16|  False  |  -1   |  dv-aibol-amantai-8254-sg-rule-intra-vpc  |  -1    |  -1   |
+|  0.0.0.0/0    |  True   |  -1   |  dv-aibol-amantai-8254-sg-rule-egress     |  -1    |  -1   |
++---------------+---------+-------+-------------------------------------------+--------+-------+
+rules with port 3306, 22 or 6443:
+0
+default SG rules (locked):
+--------------------------------------------------------------------
+|                      DescribeSecurityGroups                      |
++---------+-------------------------------------------+------------+
+| Inbound |                   Name                    | Outbound   |
++---------+-------------------------------------------+------------+
+|  0      |  dv-aibol-amantai-8254-default-sg-locked  |  0         |
++---------+-------------------------------------------+------------+
+[exit code: 0]

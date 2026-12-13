@@ -1,0 +1,28 @@
+$ aws ec2 describe-vpcs --vpc-ids vpc-02f4aa99c00b1ea77 --query 'Vpcs[].{Name:Tags[?Key==`Name`]|[0].Value,VpcId:VpcId,Cidr:CidrBlock}' --output table; aws ec2 describe-subnets --filters Name=vpc-id,Values=vpc-02f4aa99c00b1ea77 --query 'Subnets[].{Name:Tags[?Key==`Name`]|[0].Value,Cidr:CidrBlock,AZ:AvailabilityZone,AutoPublicIp:MapPublicIpOnLaunch}' --output table; aws ec2 describe-route-tables --filters Name=vpc-id,Values=vpc-02f4aa99c00b1ea77 --query 'RouteTables[].{Name:Tags[?Key==`Name`]|[0].Value,Main:Associations[0].Main,Subnet:Associations[0].SubnetId,Routes:join(`, `,Routes[].join(`->`,[DestinationCidrBlock,GatewayId]))}' --output table; aws ec2 describe-nat-gateways --filter Name=vpc-id,Values=vpc-02f4aa99c00b1ea77 --query 'length(NatGateways)' --output text
+2026-12-13 13:56:27 UTC
+-------------------------------------------------------------------------
+|                             DescribeVpcs                              |
++---------------+-----------------------------+-------------------------+
+|     Cidr      |            Name             |          VpcId          |
++---------------+-----------------------------+-------------------------+
+|  10.148.0.0/16|  dv-aibol-amantai-8254-vpc  |  vpc-02f4aa99c00b1ea77  |
++---------------+-----------------------------+-------------------------+
+------------------------------------------------------------------------------------
+|                                  DescribeSubnets                                 |
++------------+---------------+----------------+------------------------------------+
+|     AZ     | AutoPublicIp  |     Cidr       |               Name                 |
++------------+---------------+----------------+------------------------------------+
+|  us-east-1a|  False        |  10.148.2.0/24 |  dv-aibol-amantai-8254-private-a   |
+|  us-east-1a|  False        |  10.148.1.0/24 |  dv-aibol-amantai-8254-public-a    |
++------------+---------------+----------------+------------------------------------+
+-------------------------------------------------------------------------------------------------------------------------------------
+|                                                        DescribeRouteTables                                                        |
++-------+------------------------------------+----------------------------------------------------------+---------------------------+
+| Main  |               Name                 |                         Routes                           |          Subnet           |
++-------+------------------------------------+----------------------------------------------------------+---------------------------+
+|  False|  dv-aibol-amantai-8254-rt-public   |  10.148.0.0/16->local, 0.0.0.0/0->igw-07291efce8df157a9  |  subnet-06f5871732dd93968 |
+|  False|  dv-aibol-amantai-8254-rt-private  |  10.148.0.0/16->local                                    |  subnet-048535272ab6331ea |
+|  True |  None                              |  10.148.0.0/16->local                                    |  None                     |
++-------+------------------------------------+----------------------------------------------------------+---------------------------+
+0
+[exit code: 0]
