@@ -5,7 +5,7 @@
 
 data "aws_ami" "ubuntu" {
   most_recent = true
-  owners      = ["099720108477"] # Canonical
+  owners      = ["099720109477"] # Canonical (alias "amazon"; same AMI as SSM /aws/service/canonical/ubuntu/server/24.04/...)
 
   filter {
     name   = "name"
