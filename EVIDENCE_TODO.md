@@ -31,14 +31,14 @@ Rules:
 | 17 | `17-iac-terraform-plan.txt` | first `terraform plan`: 44 to add, all names with prefix, secrets `(sensitive value)` | 13 | done |
 | 18 | `18-iac-terraform-apply.txt` | first `terraform apply`: network, EC2, ECR, secrets created; `aws_s3_bucket` failed (Learner Lab SCP denies `s3:GetBucketObjectLockConfiguration`) | 13 | done |
 | 19 | `19-iac-terraform-plan-clean.txt` | `terraform plan -detailed-exitcode` after apply: No changes, exit 0 | 13 | done |
-| 20 | `20-network-vpc-subnets-routes.txt` | VPC 10.148.0.0/16, public/private subnets, route tables | 4 | todo |
-| 21 | `21-network-security-groups.txt` | SG rules: only 80/443 public, SSH from my IP / SSM, no 3306 | 4 | todo |
-| 22 | `22-network-mysql-unreachable.txt` | connection to MySQL 3306 from laptop fails | 4 | todo |
-| 23 | `23-network-node-identity-no-keys.txt` | on node: `aws sts get-caller-identity` = LabRole, no `~/.aws/credentials` | 4, 8 | todo |
+| 20 | `20-network-vpc-subnets-routes.txt` | VPC 10.148.0.0/16, public 10.148.1.0/24 / private 10.148.2.0/24 (no auto public IP), rt-public: local + 0.0.0.0/0→IGW, rt-private: local only, 0 NAT gateways | 4 | done (note: VPC main RT has no Name tag, see open TODO 4) |
+| 21 | `21-network-security-groups.txt` | SG rules: 80/443 from 0.0.0.0/0, all from 10.148.0.0/16, egress all; 0 rules for 3306/22/6443; default SG 0/0 rules | 4 | done |
+| 22 | `22-network-mysql-unreachable.txt` | from the laptop to node public IP: 3306, 6443, 22 → no answer (filtered), 80 → connected | 4 | done (re-capture after the MySQL StatefulSet is deployed) |
+| 23 | `23-network-node-identity-no-keys.txt` | on node via SSM: sts = assumed-role/LabRole, LabInstanceProfile via IMDSv2, IMDSv1 → 401, no credential files, 0 AWS_* key vars | 4, 8 | done |
 | 24 | `24-docker-image-size-and-user.txt` | image size, `id` inside container = non-root | 5 | todo |
 | 25 | `25-docker-history-clean.txt` | `docker history --no-trunc`: no secrets | 5, 8 | todo |
 | 26 | `26-docker-ecr-image-tags.txt` | ECR images tagged with git SHA + semver, no `latest` deployed | 5 | todo |
-| 27 | `27-k8s-nodes-wide.txt` | `kubectl get nodes -o wide` (k3s on EC2) | 6 | todo |
+| 27 | `27-k8s-nodes-wide.txt` | k3s v1.36.7+k3s1 enabled/active, node Ready (10.148.1.223), system pods Running, bootstrap 13:19:47→13:20:57 UTC, data volume /mnt/k3s-data, secrets-encryption | 2, 6 | done |
 | 28 | `28-k8s-all-resources.txt` | `kubectl get all,ing,hpa,pvc,cm,secret -n dv-aibol-amantai-8254` | 6 | todo |
 | 29 | `29-k8s-ingress-curl.txt` | app reachable via public URL: `/healthz`, `/readyz`, `/info` | 6 | todo |
 | 30 | `30-k8s-hpa-scaling.txt` | HPA 60 %: replicas before / under load / after | 6 | todo |
@@ -105,9 +105,9 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | 1 | 1 Architecture | Mermaid diagram (public/private marked), components, request flow | k8s manifests |
 | 2 | 2 Linux operations | `ops/backup.sh`, `ops/restore.sh`, `ops/healthcheck.sh`, CronJob, user-data bootstrap, troubleshooting (evidence 53) | MySQL module |
 | 3 | 3 Git workflow | ≥ 8 merged PRs (07), tags v0.1.0 / v0.2.0 / v1.0.0 + Releases + `CHANGELOG.md` (08), tag `final`, issues list (06) | more modules |
-| 4 | 4 Cloud and network | evidence 20, 21, 22, 23 | nothing (infra is up) |
+| 4 | 4 Cloud and network | re-capture 22 after MySQL is deployed; tag the VPC main route table (`aws_default_route_table`, needs apply approval) | MySQL module / student "yes" |
 | 5 | 5 Docker and registry | image size + `id` (24), `docker history` (25), ECR tags SHA + semver (26) | ECR push (AWS keys) |
-| 6 | 6 Orchestration | whole section (evidence 27–32) | apply + k8s manifests |
+| 6 | 6 Orchestration | evidence 28–32 (27 done) | k8s manifests |
 | 7 | 7 Database | whole section (evidence 33–40) | MySQL module |
 | 8 | 8 Secret management | whole section (evidence 41–43) | secrets module |
 | 9 | 9 Security CI gates | re-capture 15 with `terraform/` + `k8s/` scanned | k8s manifests |

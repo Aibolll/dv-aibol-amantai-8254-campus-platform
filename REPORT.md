@@ -34,7 +34,11 @@ Evidence: `03-docker-compose-booths-api.txt`.
 _TODO: Mermaid diagram (public/private marked), components, request flow._
 
 ## 2. Linux operations
-_TODO: ops/backup.sh, ops/restore.sh, ops/healthcheck.sh, CronJob, user-data bootstrap, troubleshooting._
+**VM bootstrap (automated, no manual steps):** `terraform/user_data.sh.tftpl` runs once on first boot (`set -euo pipefail`, log `/var/log/dv-aibol-amantai-8254-bootstrap.log`): installs AWS CLI v2, enables the SSM agent, formats (only if empty) and mounts the data EBS volume at `/mnt/k3s-data` (fstab `nofail`), installs k3s `v1.36.7+k3s1` as a systemd unit **enabled at boot**, with a drop-in `RequiresMountsFor=/mnt/k3s-data`. Measured run: **13:19:47 → 13:20:57 UTC (70 s)**, node Ready (evidence `27-k8s-nodes-wide.txt`).
+
+**Remote operations:** `ops/node_exec.sh` runs commands on the node through SSM Run Command (`set -euo pipefail`, usage message, exit code = remote exit code).
+
+_TODO: `ops/backup.sh`, `ops/restore.sh`, `ops/healthcheck.sh`, backup CronJob, troubleshooting section (evidence 53)._
 
 ## 3. Git workflow
 **Flow.** Every change starts as a GitHub Issue, is done on its own branch (`feat/…`, `ci/…`, `fix/…`, `docs/…`), goes through a Pull Request with CI, and is squash-merged into `main` on GitHub. Commit messages follow Conventional Commits (`feat:`, `fix:`, `ci:`, `docs:`, `chore:`).
@@ -97,7 +101,18 @@ The private subnet holds **no instances** (honest note): with a single k3s node 
 
 Console screenshots: `63-network-vpc-resource-map.png` (VPC resource map: 2 subnets, route tables, IGW), `64-network-sg-inbound-rules.png` (only 443, 80 public + VPC CIDR; no 22, no 3306), `65-network-ec2-instance-role.png` (t3.medium, IAM role **LabRole**, **IMDSv2 Required**, private IP 10.148.1.223).
 
-_TODO: `20-network-vpc-subnets-routes.txt`, `21-network-security-groups.txt`, `22-network-mysql-unreachable.txt`, `23-network-node-identity-no-keys.txt`._
+**Proof (2026-12-13, CLI and SSM Run Command):**
+
+| Check | Result | Evidence |
+|---|---|---|
+| VPC, subnets, route tables | `10.148.0.0/16`; public `10.148.1.0/24` and private `10.148.2.0/24` (both without auto public IP); `rt-public` = local + `0.0.0.0/0 → igw`, `rt-private` = local only; **0 NAT gateways** | `20-network-vpc-subnets-routes.txt` |
+| Security group | ingress only 80, 443 (`0.0.0.0/0`) and all from `10.148.0.0/16`; **0 rules for 3306 / 22 / 6443**; default SG has 0 inbound / 0 outbound rules | `21-network-security-groups.txt` |
+| MySQL not reachable from the internet | TCP from the student laptop to the node public IP: **3306, 6443, 22 → no answer within 5 s (dropped by the SG)**; 80 → connected (Traefik) | `22-network-mysql-unreachable.txt` (re-captured after MySQL is deployed) |
+| Node identity, no keys | on the node: `sts get-caller-identity` = `assumed-role/LabRole/i-…`, `LabInstanceProfile` via IMDSv2, **IMDSv1 → HTTP 401**, no `~/.aws/credentials` / `config` for root or ubuntu, 0 `AWS_*` key variables | `23-network-node-identity-no-keys.txt` |
+
+Remote commands run through **SSM Run Command** (`ops/node_exec.sh`): no SSH key, no port 22, no session-manager-plugin needed.
+
+Known gap: the VPC **main** route table (created automatically by AWS, not associated with any subnet) has no `Name` tag. Fix prepared as an `aws_default_route_table` with the prefix tag; it needs a `terraform apply`, so it waits for the student's approval.
 
 ## 5. Docker and registry
 - Multi-stage `Dockerfile`, non-root user `app` (uid 10001), HEALTHCHECK on `/healthz`.
@@ -107,7 +122,9 @@ _TODO: `20-network-vpc-subnets-routes.txt`, `21-network-security-groups.txt`, `2
 - _TODO: image size + `id` (24), `docker history` (25), ECR tags git SHA + semver (26)._
 
 ## 6. Orchestration (k3s)
-_TODO_
+**Cluster:** one k3s server on EC2 (`dv-aibol-amantai-8254-k3s-server`, t3.medium, private IP 10.148.1.223), k3s `v1.36.7+k3s1`, containerd 2.3.7, Ubuntu 24.04.5; status **Ready**; system pods (CoreDNS, Traefik, local-path-provisioner, metrics-server) Running. `default-local-storage-path` = `/mnt/k3s-data/local-path` (separate EBS volume), `secrets-encryption: true`. Memory after boot: 3.8 GiB total, ~2.6 GiB available. Evidence `27-k8s-nodes-wide.txt`.
+
+_TODO: app Deployment / Service / Ingress / HPA / ConfigMap / Secret, MySQL StatefulSet, scaling, rolling update, rollback (evidence 28–32)._
 
 ## 7. Database (MySQL)
 _TODO_

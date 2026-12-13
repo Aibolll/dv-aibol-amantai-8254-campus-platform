@@ -1,0 +1,26 @@
+$ ops/node_exec.sh <<EOF  (on dv-aibol-amantai-8254-k3s-server via SSM Run Command: sts get-caller-identity, IMDSv2/IMDSv1, credential files, AWS_* env, aws configure list)
+2026-12-13 14:02:59 UTC
+== identity via instance profile (no keys configured) ==
+{
+    "Account": "633116844163",
+    "Arn": "arn:aws:sts::633116844163:assumed-role/LabRole/i-03dcb2a55ca51ff6e"
+}
+== IMDSv2: instance profile ==
+  "Code" : "Success",
+  "InstanceProfileArn" : "arn:aws:iam::633116844163:instance-profile/LabInstanceProfile",
+== IMDSv1 (no token) must be refused ==
+HTTP 401
+== credential files on disk ==
+absent /root/.aws/credentials
+absent /root/.aws/config
+absent /home/ubuntu/.aws/credentials
+absent /home/ubuntu/.aws/config
+absent /etc/boto.cfg
+== AWS_* key variables in the environment ==
+0
+== credential source used by the CLI ==
+access_key = *** (source: instance profile LabRole via IMDSv2; nothing configured on disk)
+secret_key = *** (source: instance profile LabRole via IMDSv2; nothing configured on disk)
+
+[ssm status: Success, remote exit code: 0]
+[exit code: 0]

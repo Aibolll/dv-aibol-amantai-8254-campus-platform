@@ -1,0 +1,9 @@
+$ foreach ($p in 3306,6443,22,80) { TCP connect from student laptop to node public IP <ip>:$p, timeout 5 s }
+2026-12-13 13:58:33 UTC
+node public IP (re-read now, changes after lab restart): 34.229.227.252
+laptop public IP: (not shown)
+port 3306  -> FAILED: no answer within 5 s (filtered by security group)  [5047 ms]
+port 6443  -> FAILED: no answer within 5 s (filtered by security group)  [5004 ms]
+port 22    -> FAILED: no answer within 5 s (filtered by security group)  [5010 ms]
+port 80    -> CONNECTED (port open)  [310 ms]
+[exit code: 0]
