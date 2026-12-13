@@ -1,0 +1,4 @@
+$ gh api repos/Aibolll/dv-aibol-amantai-8254-campus-platform/branches/main/protection --jq '{enforce_admins: .enforce_admins.enabled, required_checks: .required_status_checks.contexts, strict: .required_status_checks.strict, pr_required: (.required_pull_request_reviews != null), force_push: .allow_force_pushes.enabled, deletions: .allow_deletions.enabled}'
+2026-12-13 12:25:58 UTC
+{"deletions":false,"enforce_admins":true,"force_push":false,"pr_required":true,"required_checks":["test","gitleaks","pip-audit","trivy-image","iac-scan","password-policy"],"strict":true}
+[exit code: 0]

@@ -42,14 +42,16 @@ _TODO: ops/backup.sh, ops/restore.sh, ops/healthcheck.sh, CronJob, user-data boo
 | Issue | Branch | PR | Status |
 |---|---|---|---|
 | [#1](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/1) apply Career fair booths theme | `feat/career-fair-booths-theme` | [#2](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/2) `feat: career fair booths theme` | merged (squash, `d375da7`), check `test` green (screenshot `57-git-pr2-merged-ci-green.png`) |
-| [#3](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/3) security gates | `ci/security-gates` | _in progress_ | |
+| [#3](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/3) security gates | `ci/security-gates` | [#4](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/4) `ci: security gates (…)` | merged (squash, `b466085`), all 6 checks green |
+| [#5](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/5) passphrases without digits | `feat/passphrase-no-digit` | [#6](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/6) `feat: accept passphrases without digits` | **blocked** by gate `password-policy`, then fixed in the same PR (see §9) |
 
 **Branch protection on `main`** (set via GitHub API, evidence `04-git-branch-protection.txt`, screenshot `05-git-branch-protection.png`):
 
 | Rule | Value | Why |
 |---|---|---|
 | Pull request required before merge | yes | no direct pushes; every change is visible and reviewable |
-| Required status checks | `test` (security gates added in PR for #3) | a red CI blocks the merge |
+| Required status checks | `test`, `gitleaks`, `pip-audit`, `trivy-image`, `iac-scan`, `password-policy` | any red check blocks the merge |
+| Enforce for administrators (`enforce_admins`) | yes | the repo owner (admin) cannot bypass the rules either (evidence `59-git-enforce-admins.txt`) |
 | Branch must be up to date (strict) | yes | checks run on the code that actually lands in `main` |
 | Conversation resolution required | yes | review comments cannot be ignored |
 | Force-push | blocked | history of `main` cannot be rewritten |
@@ -95,7 +97,14 @@ All jobs are defined in `.github/workflows/ci.yml`. Scanner images are pinned to
 
 **Password policy (variant: min 16, symbol not required).** `app/security.py` requires length ≥ 16, an upper-case letter, a lower-case letter, a digit and "not a common password"; a symbol is reported (`has_symbol`) but not required (`PASSWORD_REQUIRE_SYMBOL=false`). This mirrors MySQL `validate_password` (length=16, mixed_case_count=1, number_count=1, special_char_count=0). The CI job starts the app with a throwaway `SECRET_KEY` generated inside the job (masked, never printed) and checks 6 weak examples (must be rejected, including a 15-char one and a common 16-char one) and 3 strong ones (must be accepted, including `CareerFairBooths2026` without a symbol).
 
-_TODO: one PR blocked by a gate and its fix._
+**A PR blocked by a gate, and the fix — [PR #6](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/6).**
+
+| Step | Commit | Result | Evidence |
+|---|---|---|---|
+| 1. Weaken the policy: drop the `has_digit` rule ("accept passphrases"), unit tests adjusted to match | `feat: accept passphrases without digits` | `test` **pass**, `password-policy` **fail**: `FAIL weak ACCEPTED (len 19): policy too loose` (`CareerFairBoothsXyz`, no digit). PR `mergeStateStatus: BLOCKED`. [failed run](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/actions/runs/49108903016) | `58-ci-pr6-blocked-by-password-gate.txt`, `11-ci-pr-blocked-by-gate.png` |
+| 2. Fix: restore the digit rule (MySQL `validate_password.number_count=1` requires it, app and DB must agree) | `fix: restore digit requirement to match MySQL validate_password number_count=1` | all 6 checks **pass**, `mergeStateStatus: CLEAN`. [green run](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/actions/runs/49109359365) | `60-ci-pr6-gate-fixed.txt`, `12-ci-pr-gate-fixed.png` |
+
+Lesson: unit tests were changed together with the code, so they could not catch the weakening; the independent gate checks the running app against the fixed variant examples and caught it.
 
 ## 10. Monitoring
 _TODO_
