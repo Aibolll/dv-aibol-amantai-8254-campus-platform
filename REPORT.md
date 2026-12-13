@@ -84,10 +84,10 @@ _TODO_
 | Gate | Tool | Runs on | Fails on | Required check | Evidence |
 |---|---|---|---|---|---|
 | Secret scan | gitleaks v8.30.1, full history (`fetch-depth: 0`), values redacted | every PR + push to main | any finding | `gitleaks` | `09-ci-gitleaks-full-history.txt` |
-| Image scan | Trivy 0.77.0 `image`, `--ignore-unfixed` | every PR + push to main | HIGH/CRITICAL | `trivy-image` | _TODO CI run link_ |
-| Dependency audit | pip-audit on `requirements.txt` | every PR + push to main | any known vuln | `pip-audit` | _TODO CI run link_ |
-| IaC scan | Trivy 0.77.0 `config` (Dockerfile, compose, `terraform/`, `k8s/`) | every PR + push to main | HIGH/CRITICAL misconfig | `iac-scan` | _TODO CI run link_ |
-| Password policy | `ops/check_password_policy.sh` → running app `/api/admin/check-password` | every PR + push to main | weak password accepted or strong rejected | `password-policy` | _TODO CI run link_ |
+| Image scan | Trivy 0.77.0 `image`, `--ignore-unfixed` | every PR + push to main | HIGH/CRITICAL | `trivy-image` | `13-ci-trivy-image-scan.txt`, [run](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/actions/runs/49107868050) |
+| Dependency audit | pip-audit on `requirements.txt` | every PR + push to main | any known vuln | `pip-audit` | `14-ci-pip-audit.txt`, [run](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/actions/runs/49107868050) |
+| IaC scan | Trivy 0.77.0 `config` (Dockerfile, compose, `terraform/`, `k8s/`) | every PR + push to main | HIGH/CRITICAL misconfig | `iac-scan` | `15-ci-iac-scan.txt`, [run](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/actions/runs/49107868050) |
+| Password policy | `ops/check_password_policy.sh` → running app `/api/admin/check-password` | every PR + push to main | weak password accepted or strong rejected | `password-policy` | `16-ci-password-policy-job.txt`, [run](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/actions/runs/49107868050) |
 
 All jobs are defined in `.github/workflows/ci.yml`. Scanner images are pinned to versions and run as plain `docker run` (no third-party marketplace actions for scanners, so a hijacked action tag cannot run in CI).
 

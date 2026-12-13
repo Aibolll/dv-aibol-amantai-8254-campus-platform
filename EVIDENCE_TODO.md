@@ -24,10 +24,10 @@ Rules:
 | 10 | `10-ci-pr-checks-green.png` | PR page with all required checks green | 9, 12 | screenshot needed from student |
 | 11 | `11-ci-pr-blocked-by-gate.png` | PR blocked by a failing security gate | 9 | screenshot needed from student |
 | 12 | `12-ci-pr-gate-fixed.png` | same PR after the fix, checks green | 9 | screenshot needed from student |
-| 13 | `13-ci-trivy-image-scan.txt` | Trivy image scan HIGH/CRITICAL result (+ accepted exceptions) | 9 | todo |
-| 14 | `14-ci-pip-audit.txt` | pip-audit result | 9 | todo |
-| 15 | `15-ci-iac-scan.txt` | trivy config on `terraform/` and `k8s/` | 9 | todo |
-| 16 | `16-ci-password-policy-job.txt` | weak passwords rejected, strong accepted (min 16, no symbol) | 7, 9 | todo |
+| 13 | `13-ci-trivy-image-scan.txt` | Trivy image scan HIGH/CRITICAL result (+ accepted exceptions) | 9 | done |
+| 14 | `14-ci-pip-audit.txt` | pip-audit result | 9 | done |
+| 15 | `15-ci-iac-scan.txt` | trivy config on `terraform/` and `k8s/` | 9 | partial: Dockerfile only, re-capture after terraform/ + k8s/ exist |
+| 16 | `16-ci-password-policy-job.txt` | weak passwords rejected, strong accepted (min 16, no symbol) | 7, 9 | done |
 | 17 | `17-iac-terraform-plan.txt` | first `terraform plan` (all names with prefix) | 13 | todo |
 | 18 | `18-iac-terraform-apply.txt` | `terraform apply` output (outputs, secrets masked) | 13 | todo |
 | 19 | `19-iac-terraform-plan-clean.txt` | `terraform plan` after apply: No changes | 13 | todo |
