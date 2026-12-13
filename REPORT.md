@@ -135,7 +135,7 @@ Known gap: the VPC **main** route table (created automatically by AWS, not assoc
 Push: `aws ecr get-login-password | docker login --password-stdin` (student's short-lived lab credentials; the token is never printed), then `docker push` of both tags. In CI (module 7) the same steps run on merge to `main`.
 
 ## 6. Orchestration (k3s)
-**Cluster:** one k3s server on EC2 (`dv-aibol-amantai-8254-k3s-server`, t3.medium, private IP 10.148.1.223), k3s `v1.36.7+k3s1`, containerd 2.3.7, Ubuntu 24.04.5; status **Ready**; system pods (CoreDNS, Traefik, local-path-provisioner, metrics-server) Running. `default-local-storage-path` = `/mnt/k3s-data/local-path` (separate EBS volume), `secrets-encryption: true`. Memory after boot: 3.8 GiB total, ~2.6 GiB available. Evidence `27-k8s-nodes-wide.txt`.
+**Cluster:** one k3s server on EC2 (`dv-aibol-amantai-8254-k3s-server`, t3.medium, private IP 10.148.1.223), k3s `v1.36.7+k3s1`, containerd 2.3.7, Ubuntu 24.04.5; status **Ready**; system pods (CoreDNS, Traefik, local-path-provisioner, metrics-server) Running. `default-local-storage-path` = `/mnt/k3s-data/local-path` (separate 20 GB gp3 EBS data volume `dv-aibol-amantai-8254-ebs-k3s-data`, root is a 30 GB gp3 volume), `secrets-encryption: true`. Memory after boot: 3.8 GiB total, ~2.6 GiB available. Evidence `27-k8s-nodes-wide.txt`.
 
 **App manifests** (`k8s/`, plain YAML + Kustomize, `kubectl apply -k k8s/`). Written and validated, **not deployed yet**:
 
@@ -162,7 +162,7 @@ _TODO: deploy, evidence 28–32 (resources, URL, HPA scaling, rolling update wit
 
 | File | What it does |
 |---|---|
-| `k8s/mysql/statefulset.yaml` | StatefulSet `dv-aibol-amantai-8254-mysql`, 1 replica; PVC `dv-aibol-amantai-8254-mysql-data-…` 5 Gi on `local-path` = `/mnt/k3s-data` (separate EBS volume), `persistentVolumeClaimRetentionPolicy: Retain`; uid 999 non-root, read-only root FS, drop ALL caps, seccomp; requests 100m/384Mi, limits 1 CPU/768Mi; probes `mysqladmin ping` (no password needed); only the root password is mounted |
+| `k8s/mysql/statefulset.yaml` | StatefulSet `dv-aibol-amantai-8254-mysql`, 1 replica; PVC `dv-aibol-amantai-8254-mysql-data-…` 5 Gi on `local-path` = `/mnt/k3s-data`: a separate 20 GB gp3 EBS data volume `dv-aibol-amantai-8254-ebs-k3s-data` (`/dev/nvme1n1`), not the 30 GB root volume (`nvme0n1`), `persistentVolumeClaimRetentionPolicy: Retain`; uid 999 non-root, read-only root FS, drop ALL caps, seccomp; requests 100m/384Mi, limits 1 CPU/768Mi; probes `mysqladmin ping` (no password needed); only the root password is mounted |
 | `k8s/mysql/service.yaml` | Service `dv-aibol-amantai-8254-mysql` **ClusterIP** 3306 + headless Service for the StatefulSet. No NodePort/LoadBalancer; 3306 is in no security group |
 | `k8s/mysql/networkpolicy.yaml` | only pods labelled `dv-aibol-amantai-8254/mysql-client: "true"` (app, init Job, later backup/exporter) may reach 3306 |
 | `k8s/mysql/configmap.yaml` | `my.cnf`: `skip-name-resolve`, utf8mb4, buffer pool 256M, max 60 connections, performance_schema off (memory), general log off |

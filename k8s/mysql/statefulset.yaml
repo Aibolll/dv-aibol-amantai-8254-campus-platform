@@ -1,5 +1,6 @@
 # Self-hosted MySQL 8.4 LTS (never RDS). One replica: single-node k3s (see ADR).
-# Data on a PVC from local-path = /mnt/k3s-data, the separate EBS volume of the node.
+# Data on a PVC from local-path = /mnt/k3s-data: a separate 20 GB gp3 EBS data volume
+# (dv-aibol-amantai-8254-ebs-k3s-data, /dev/nvme1n1), not the 30 GB root volume.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
