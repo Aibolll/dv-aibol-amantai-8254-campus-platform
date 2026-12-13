@@ -52,7 +52,7 @@ output "ecr_repository_url" {
 
 output "backup_bucket" {
   description = "S3 bucket for MySQL backups (lifecycle 30 days)"
-  value       = aws_s3_bucket.backups.bucket
+  value       = terraform_data.backups_bucket.output.bucket
 }
 
 output "secret_names" {

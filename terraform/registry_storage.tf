@@ -34,53 +34,80 @@ resource "aws_ecr_lifecycle_policy" "app" {
 }
 
 # --- S3: MySQL backups. Versioning, encryption, no public access, TLS only, 30-day lifecycle ---
-resource "aws_s3_bucket" "backups" {
-  bucket        = "${var.prefix}-backups-${data.aws_caller_identity.current.account_id}"
-  force_destroy = true # allows terraform destroy / re-apply proof (backups are disposable lab data)
-
-  tags = { Name = "${var.prefix}-backups" }
+# The bucket itself is created by the AWS CLI (scripts/s3_bucket.ps1), NOT by aws_s3_bucket:
+# the provider reads s3:GetBucketObjectLockConfiguration on every refresh and the Learner Lab
+# SCP explicitly denies it (ADR 0002). Every setting of the bucket below is a normal resource.
+locals {
+  backup_bucket_name = "${var.prefix}-backups-${data.aws_caller_identity.current.account_id}"
 }
 
-resource "aws_s3_bucket_versioning" "backups" {
-  bucket = aws_s3_bucket.backups.id
-  versioning_configuration {
-    status = "Enabled"
+resource "terraform_data" "backups_bucket" {
+  # everything the destroy-time provisioner needs is stored here (it cannot read variables)
+  input = {
+    bucket = local.backup_bucket_name
+    region = var.region
+    prefix = var.prefix
+    shell  = var.local_exec_powershell
+  }
+  triggers_replace = [local.backup_bucket_name, var.region]
+
+  provisioner "local-exec" {
+    interpreter = [self.input.shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command"]
+    command     = "& '${path.module}/scripts/s3_bucket.ps1' -Action create -Bucket '${self.input.bucket}' -Region '${self.input.region}' -Prefix '${self.input.prefix}'; exit $LASTEXITCODE"
+  }
+
+  # empties every object version + delete marker, then deletes the bucket (destroy -> re-apply proof)
+  provisioner "local-exec" {
+    when        = destroy
+    interpreter = [self.input.shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command"]
+    command     = "& '${path.module}/scripts/s3_bucket.ps1' -Action delete -Bucket '${self.input.bucket}' -Region '${self.input.region}'; exit $LASTEXITCODE"
   }
 }
 
+resource "aws_s3_bucket_versioning" "backups" {
+  bucket = terraform_data.backups_bucket.output.bucket
+  versioning_configuration {
+    status = "Enabled"
+  }
+  depends_on = [terraform_data.backups_bucket]
+}
+
 resource "aws_s3_bucket_server_side_encryption_configuration" "backups" {
-  bucket = aws_s3_bucket.backups.id
+  bucket = terraform_data.backups_bucket.output.bucket
   rule {
     apply_server_side_encryption_by_default {
       sse_algorithm = "AES256"
     }
     bucket_key_enabled = true
   }
+  depends_on = [terraform_data.backups_bucket]
 }
 
 resource "aws_s3_bucket_public_access_block" "backups" {
-  bucket                  = aws_s3_bucket.backups.id
+  bucket                  = terraform_data.backups_bucket.output.bucket
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
+  depends_on              = [terraform_data.backups_bucket]
 }
 
 resource "aws_s3_bucket_ownership_controls" "backups" {
-  bucket = aws_s3_bucket.backups.id
+  bucket = terraform_data.backups_bucket.output.bucket
   rule {
     object_ownership = "BucketOwnerEnforced"
   }
+  depends_on = [terraform_data.backups_bucket]
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "backups" {
-  bucket = aws_s3_bucket.backups.id
+  bucket = terraform_data.backups_bucket.output.bucket
 
   rule {
     id     = "${var.prefix}-expire-backups-${var.backup_retention_days}d"
     status = "Enabled"
     filter {
-      prefix = "mysql/"
+      prefix = "" # whole bucket: every backup expires after backup_retention_days
     }
     expiration {
       days = var.backup_retention_days
@@ -93,11 +120,11 @@ resource "aws_s3_bucket_lifecycle_configuration" "backups" {
     }
   }
 
-  depends_on = [aws_s3_bucket_versioning.backups]
+  depends_on = [terraform_data.backups_bucket, aws_s3_bucket_versioning.backups]
 }
 
 resource "aws_s3_bucket_policy" "backups_tls_only" {
-  bucket = aws_s3_bucket.backups.id
+  bucket = terraform_data.backups_bucket.output.bucket
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -105,10 +132,10 @@ resource "aws_s3_bucket_policy" "backups_tls_only" {
       Effect    = "Deny"
       Principal = "*"
       Action    = "s3:*"
-      Resource  = [aws_s3_bucket.backups.arn, "${aws_s3_bucket.backups.arn}/*"]
+      Resource  = ["arn:aws:s3:::${terraform_data.backups_bucket.output.bucket}", "arn:aws:s3:::${terraform_data.backups_bucket.output.bucket}/*"]
       Condition = { Bool = { "aws:SecureTransport" = "false" } }
     }]
   })
 
-  depends_on = [aws_s3_bucket_public_access_block.backups]
+  depends_on = [terraform_data.backups_bucket, aws_s3_bucket_public_access_block.backups]
 }

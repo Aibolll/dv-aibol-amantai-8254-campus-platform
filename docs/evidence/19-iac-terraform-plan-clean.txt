@@ -1,0 +1,58 @@
+$ cd terraform && terraform plan -input=false -no-color -detailed-exitcode
+2026-12-13 13:36:19 UTC
+random_password.secret["mysql-app-rw-password"]: Refreshing state... [id=none]
+random_password.secret["app-secret-key"]: Refreshing state... [id=none]
+random_password.secret["grafana-admin-password"]: Refreshing state... [id=none]
+random_password.secret["mysql-root-password"]: Refreshing state... [id=none]
+random_password.secret["mysql-admin-password"]: Refreshing state... [id=none]
+random_password.secret["mysql-app-ro-password"]: Refreshing state... [id=none]
+data.aws_ami.ubuntu: Reading...
+data.aws_caller_identity.current: Reading...
+data.aws_iam_instance_profile.lab: Reading...
+aws_secretsmanager_secret.secret["mysql-admin-password"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-1:633116844163:secret:dv-aibol-amantai-8254/mysql-admin-password-QLctmo]
+aws_secretsmanager_secret.secret["grafana-admin-password"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-1:633116844163:secret:dv-aibol-amantai-8254/grafana-admin-password-E7mBDw]
+aws_ebs_volume.data: Refreshing state... [id=vol-07c02a409e1e626b9]
+aws_secretsmanager_secret.secret["mysql-app-rw-password"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-1:633116844163:secret:dv-aibol-amantai-8254/mysql-app-rw-password-XZ3PAX]
+aws_vpc.main: Refreshing state... [id=vpc-02f4aa99c00b1ea77]
+aws_secretsmanager_secret.secret["app-secret-key"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-1:633116844163:secret:dv-aibol-amantai-8254/app-secret-key-X5Uetu]
+aws_ecr_repository.app: Refreshing state... [id=dv-aibol-amantai-8254-app]
+data.aws_caller_identity.current: Read complete after 0s [id=633116844163]
+aws_secretsmanager_secret.secret["mysql-app-ro-password"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-1:633116844163:secret:dv-aibol-amantai-8254/mysql-app-ro-password-ksnQ1G]
+aws_secretsmanager_secret.secret["mysql-root-password"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-1:633116844163:secret:dv-aibol-amantai-8254/mysql-root-password-rIwJWO]
+aws_ecr_lifecycle_policy.app: Refreshing state... [id=dv-aibol-amantai-8254-app]
+terraform_data.backups_bucket: Refreshing state... [id=7831e5d3-9bbf-3ec4-9192-27f6a433914f]
+aws_s3_bucket_ownership_controls.backups: Refreshing state... [id=dv-aibol-amantai-8254-backups-633116844163]
+aws_s3_bucket_versioning.backups: Refreshing state... [id=dv-aibol-amantai-8254-backups-633116844163]
+aws_s3_bucket_public_access_block.backups: Refreshing state... [id=dv-aibol-amantai-8254-backups-633116844163]
+aws_s3_bucket_server_side_encryption_configuration.backups: Refreshing state... [id=dv-aibol-amantai-8254-backups-633116844163]
+data.aws_ami.ubuntu: Read complete after 2s [id=ami-0a084a1652a5603a3]
+aws_secretsmanager_secret_version.secret["mysql-app-rw-password"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-1:633116844163:secret:dv-aibol-amantai-8254/mysql-app-rw-password-XZ3PAX|terraform-ymO6q4fbrpqHpon7IVM4NJXWpb]
+aws_secretsmanager_secret_version.secret["grafana-admin-password"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-1:633116844163:secret:dv-aibol-amantai-8254/grafana-admin-password-E7mBDw|terraform-ShX5PEmCstzzMisFiP50jR1xWU]
+aws_secretsmanager_secret_version.secret["mysql-root-password"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-1:633116844163:secret:dv-aibol-amantai-8254/mysql-root-password-rIwJWO|terraform-AlRagyD6JTyBwaqAwWkebOy7DB]
+aws_secretsmanager_secret_version.secret["mysql-admin-password"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-1:633116844163:secret:dv-aibol-amantai-8254/mysql-admin-password-QLctmo|terraform-rcrKb9DVQiLc03sW0kl0fD2erJ]
+aws_secretsmanager_secret_version.secret["mysql-app-ro-password"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-1:633116844163:secret:dv-aibol-amantai-8254/mysql-app-ro-password-ksnQ1G|terraform-Raa7frCDjCSEmj7DJao37QIM59]
+aws_secretsmanager_secret_version.secret["app-secret-key"]: Refreshing state... [id=arn:aws:secretsmanager:us-east-1:633116844163:secret:dv-aibol-amantai-8254/app-secret-key-X5Uetu|terraform-aZEBYerkKmRrU7ncQHIvRpUXLm]
+aws_s3_bucket_policy.backups_tls_only: Refreshing state... [id=dv-aibol-amantai-8254-backups-633116844163]
+data.aws_iam_instance_profile.lab: Read complete after 3s [id=AIPAZG2FUMCB37RAJVPRW]
+aws_internet_gateway.main: Refreshing state... [id=igw-07291efce8df157a9]
+aws_route_table.private: Refreshing state... [id=rtb-04d3b363a23b20ee5]
+aws_default_security_group.default: Refreshing state... [id=sg-0b8b7d8572c56f554]
+aws_subnet.private: Refreshing state... [id=subnet-048535272ab6331ea]
+aws_subnet.public: Refreshing state... [id=subnet-06f5871732dd93968]
+aws_security_group.k3s_node: Refreshing state... [id=sg-0e0086db0a98dec21]
+aws_route_table.public: Refreshing state... [id=rtb-07985cc62b9b6fdb3]
+aws_s3_bucket_lifecycle_configuration.backups: Refreshing state... [id=dv-aibol-amantai-8254-backups-633116844163]
+aws_route_table_association.private: Refreshing state... [id=rtbassoc-0f4d4331d9fc4c0a6]
+aws_route_table_association.public: Refreshing state... [id=rtbassoc-01d193356ca10723a]
+aws_vpc_security_group_egress_rule.all: Refreshing state... [id=sgr-0facf42de7052add1]
+aws_vpc_security_group_ingress_rule.http: Refreshing state... [id=sgr-0b9b702793d4a32aa]
+aws_vpc_security_group_ingress_rule.intra_vpc: Refreshing state... [id=sgr-09c6cf906787a6dee]
+aws_vpc_security_group_ingress_rule.https: Refreshing state... [id=sgr-06ccecf15fe7ac2c6]
+aws_instance.k3s: Refreshing state... [id=i-03dcb2a55ca51ff6e]
+aws_volume_attachment.data: Refreshing state... [id=vai-1963592363]
+
+No changes. Your infrastructure matches the configuration.
+
+Terraform has compared your real infrastructure against your configuration
+and found no differences, so no changes are needed.
+[exit code: 0]

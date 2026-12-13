@@ -1,0 +1,78 @@
+$ aws s3api get-bucket-lifecycle-configuration --bucket dv-aibol-amantai-8254-backups-633116844163; aws s3api get-bucket-versioning --bucket dv-aibol-amantai-8254-backups-633116844163; aws s3api get-bucket-encryption --bucket dv-aibol-amantai-8254-backups-633116844163; aws s3api get-public-access-block --bucket dv-aibol-amantai-8254-backups-633116844163; aws s3api get-bucket-ownership-controls --bucket dv-aibol-amantai-8254-backups-633116844163; aws s3api get-bucket-policy --bucket dv-aibol-amantai-8254-backups-633116844163 --query Policy --output text; aws s3api get-bucket-tagging --bucket dv-aibol-amantai-8254-backups-633116844163
+2026-12-13 13:36:34 UTC
+{
+    "TransitionDefaultMinimumObjectSize": "all_storage_classes_128K",
+    "Rules": [
+        {
+            "Expiration": {
+                "Days": 30
+            },
+            "ID": "dv-aibol-amantai-8254-expire-backups-30d",
+            "Filter": {
+                "Prefix": ""
+            },
+            "Status": "Enabled",
+            "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 30
+            },
+            "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1
+            }
+        }
+    ]
+}
+{
+    "Status": "Enabled"
+}
+{
+    "ServerSideEncryptionConfiguration": {
+        "Rules": [
+            {
+                "ApplyServerSideEncryptionByDefault": {
+                    "SSEAlgorithm": "AES256"
+                },
+                "BucketKeyEnabled": true,
+                "BlockedEncryptionTypes": {
+                    "EncryptionType": [
+                        "SSE-C"
+                    ]
+                }
+            }
+        ]
+    }
+}
+{
+    "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+    }
+}
+{
+    "OwnershipControls": {
+        "Rules": [
+            {
+                "ObjectOwnership": "BucketOwnerEnforced"
+            }
+        ]
+    }
+}
+{"Version":"2012-10-17","Statement":[{"Sid":"DenyInsecureTransport","Effect":"Deny","Principal":"*","Action":"s3:*","Resource":["arn:aws:s3:::dv-aibol-amantai-8254-backups-633116844163","arn:aws:s3:::dv-aibol-amantai-8254-backups-633116844163/*"],"Condition":{"Bool":{"aws:SecureTransport":"false"}}}]}
+{
+    "TagSet": [
+        {
+            "Key": "Project",
+            "Value": "dv-aibol-amantai-8254"
+        },
+        {
+            "Key": "ManagedBy",
+            "Value": "terraform"
+        },
+        {
+            "Key": "Name",
+            "Value": "dv-aibol-amantai-8254-backups"
+        }
+    ]
+}
+[exit code: 0]

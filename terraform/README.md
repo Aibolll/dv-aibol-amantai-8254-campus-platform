@@ -9,7 +9,8 @@ Every resource name / `Name` tag starts with `dv-aibol-amantai-8254`.
 | `security_groups.tf` | SG of the k3s node: 80/443 public, 22 only from `ssh_allowed_cidr` (/32, optional), intra-VPC, egress all. **No 3306, no 6443** |
 | `compute.tf` | Ubuntu 24.04 EC2 `t3.medium` with `LabInstanceProfile`, IMDSv2, encrypted gp3 root, separate encrypted gp3 data volume for PVCs |
 | `user_data.sh.tftpl` | bootstrap: awscli, SSM agent, data volume mount, k3s server (systemd, enabled at boot). **No secrets** |
-| `registry_storage.tf` | ECR `dv-aibol-amantai-8254-app` (IMMUTABLE tags, scan on push, keep 30), S3 backup bucket (versioning, AES256, public access block, TLS-only, lifecycle **30 days**) |
+| `registry_storage.tf` | ECR `dv-aibol-amantai-8254-app` (IMMUTABLE tags, scan on push, keep 30); S3 backup bucket via `terraform_data` + `scripts/s3_bucket.ps1` (AWS CLI, see ADR 0002) with versioning, AES256, public access block, ownership, TLS-only policy, lifecycle **30 days** as Terraform resources |
+| `scripts/s3_bucket.ps1` | create (idempotent) / delete (all versions) the backup bucket; PowerShell 5.1 or 7 |
 | `secrets.tf` | Secrets Manager `dv-aibol-amantai-8254/<name>` with generated values (`random_password`, 16+ chars, no symbol) |
 | `outputs.tf` | ids, IPs, URLs, names. **No secret values** |
 
@@ -17,6 +18,7 @@ Every resource name / `Name` tag starts with `dv-aibol-amantai-8254`.
 - IAM: no `aws_iam_*` resources; the existing `LabInstanceProfile` is read with a data source.
 - Instance type validated to nano/micro/small/medium/large; total EBS validated ≤ 100 GB.
 - No NAT gateway, no load balancer, no Elastic IP (cost). One public IPv4.
+- `aws_s3_bucket` is **not used**: the lab SCP denies `s3:GetBucketObjectLockConfiguration`, which the provider reads on every refresh (ADR 0002).
 - State is **local** (`terraform.tfstate`, gitignored, contains generated secret values → never commit it).
 
 ## Variables
@@ -36,10 +38,13 @@ Every resource name / `Name` tag starts with `dv-aibol-amantai-8254`.
 | `ssh_allowed_cidr` | `null` | your IP `/32` to allow SSH; `null` = SSM only |
 | `key_name` | `null` | EC2 key pair (e.g. `vockey`) if SSH is used |
 | `instance_profile_name` | `LabInstanceProfile` | existing lab profile |
+| `local_exec_powershell` | `PowerShell` | `PowerShell` on Windows, `pwsh` on Linux (local-exec for the S3 bucket) |
 | `backup_retention_days` | `30` | variant S3 lifecycle |
 | `secret_names` | 6 names | Secrets Manager entries |
 
-## Usage (Git Bash)
+## Usage
+Requires: Terraform ≥ 1.6, AWS CLI v2, PowerShell (Windows) or `pwsh` (Linux: `-var local_exec_powershell=pwsh`).
+
 ```bash
 # 1. copy AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_SESSION_TOKEN from Learner Lab "AWS Details"
 #    into env vars of this shell (never into a file)
