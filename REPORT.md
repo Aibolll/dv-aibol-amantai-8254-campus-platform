@@ -353,7 +353,22 @@ _TODO: Grafana deployment (separate module), screenshots 44, 45, 47._
 _TODO_
 
 ## 12. CI/CD
-_TODO_
+ADR `docs/adr/0007-cd-without-cloud-keys.md`. Third-party actions are pinned to commit SHAs; there are no AWS keys in GitHub.
+
+| Trigger | Workflow / jobs | Result | Permissions |
+|---|---|---|---|
+| PR | `ci`: test, gitleaks, pip-audit, trivy-image, iac-scan, password-policy (required checks) | merge blocked on failure (section 9) | `contents: read` |
+| merge to main | `cd` (`workflow_run` of a successful `ci` push on main, builds `head_sha`): `build-image` (Trivy gate, SBOM, tar.gz, SHA256SUMS, image ID) → `attest` (Sigstore build provenance) | artifact for 14 days; no ECR push and no deploy from GitHub (Learner Lab, ADR 0007) | read; `id-token`/`attestations: write` only in `attest` |
+| tag `vX.Y.Z` | `release`: `verify` (semver, on main, CHANGELOG section) → `build-image` → `attest` → `release` (GitHub Release + assets) → `deploy-production` (Environment `production`, required reviewer = student, deploy plan in the job summary) | approval recorded in GitHub; the student then runs `ops/deploy.sh X.Y.Z` | `contents: write` only in `release` |
+| deploy | `ops/deploy.sh X.Y.Z`: release download, `sha256sum -c`, **image ID must equal the CI one**, push to immutable ECR, one `kubectl patch` (image + change-cause), `rollout status` | rolling update with 0 failed requests (evidence 31) | lab session credentials in env only |
+| rollback | `ops/deploy.sh --rollback` (rollout undo, ≈ 13 s, evidence 32) or `ops/deploy.sh <older version>`; runbook `docs/rollback.md` | — | — |
+
+Releases and `CHANGELOG.md` (Keep a Changelog):
+- `v0.1.0` → commit `2f36f05` (PR #16). Image `0.1.0` in ECR was built from `123c5cb` with identical app code. Release created with `gh release create`, because this commit has no workflows yet.
+- `v0.2.0` → the merge commit of the CD PR, the first release through the pipeline.
+- `v1.0.0` → the final commit.
+
+_TODO: evidence 07, 08, 51 (`51-ci-main-cd-run.png`), 52 (`52-ci-release-approval.png`) after the tags._
 
 ## 13. Infrastructure as Code (Terraform)
 Code in `terraform/` (Terraform ≥ 1.6, tested with 1.17.3; providers `hashicorp/aws` 6.75.0, `hashicorp/random` 3.9.1, pinned in the committed `.terraform.lock.hcl`). Variables and outputs are documented in `terraform/README.md`.
@@ -401,6 +416,7 @@ _TODO: `54-iac-destroy-reapply.txt`._
 
 | [0005](docs/adr/0005-secret-rotation.md) | rotation of the `backup` password end to end (old one rejected 1045, new one accepted); runbook for a leaked `app_rw` password |
 
+| [0007](docs/adr/0007-cd-without-cloud-keys.md) | CD/release without cloud keys: GitHub builds, scans, signs, gates by Environment approval; the student deploys with `ops/deploy.sh` (image ID check); production would use OIDC role + ECR push + ArgoCD |
 | [0006](docs/adr/0006-monitoring-prometheus-in-cluster.md) | Prometheus + exporters in the cluster, retention 3 days, no Alertmanager / ALB / CloudWatch; PSA exception for node-exporter only; mysqld-exporter as `app_ro`; accepted CVE |
 
 _TODO: 0007 Loki + Alloy, 0008 how secrets reach pods._

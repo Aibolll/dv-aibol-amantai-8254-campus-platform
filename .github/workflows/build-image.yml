@@ -1,0 +1,104 @@
+# Reusable build of the app image for dv-aibol-amantai-8254 (called by cd.yml and release.yml).
+# Builds EXACTLY inputs.sha, scans it with Trivy (fails on HIGH/CRITICAL, exceptions in
+# .trivyignore.yaml), writes an SBOM, saves the image as a tar.gz and records checksums and the
+# image ID (sha256 of the image config, stays the same after docker load / push to ECR).
+# No registry push and no cloud credentials here (ADR 0007).
+name: build-image
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        description: commit to build (full SHA)
+        required: true
+        type: string
+      version:
+        description: APP_VERSION baked into the image (semver for releases, sha-<12> on main)
+        required: true
+        type: string
+    outputs:
+      image_id:
+        description: sha256 of the image config (docker image ID)
+        value: ${{ jobs.build.outputs.image_id }}
+      artifact:
+        description: name of the uploaded artifact
+        value: ${{ jobs.build.outputs.artifact }}
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  IMAGE: dv-aibol-amantai-8254-app
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      image_id: ${{ steps.meta.outputs.image_id }}
+      artifact: ${{ steps.meta.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - name: check the checkout is the requested commit
+        run: test "$(git rev-parse HEAD)" = "${{ inputs.sha }}"
+      - name: build
+        env:
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          docker build --build-arg APP_VERSION="$VERSION" --build-arg GIT_SHA="$SHA" \
+            -t "$IMAGE:$VERSION" .
+          docker image ls "$IMAGE:$VERSION"
+          docker run --rm --entrypoint id "$IMAGE:$VERSION"
+      - name: trivy image (fail on HIGH/CRITICAL)
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p out
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src" "$TRIVY_IMAGE" \
+            image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --ignorefile /src/.trivyignore.yaml --format table --output /src/out/trivy-report.txt "$IMAGE:$VERSION" \
+            || { cat out/trivy-report.txt; exit 1; }
+          cat out/trivy-report.txt
+      - name: SBOM (CycloneDX)
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src" "$TRIVY_IMAGE" \
+            image --format cyclonedx --output "/src/out/$IMAGE-$VERSION.sbom.cdx.json" "$IMAGE:$VERSION"
+      - name: save image, checksums, metadata
+        id: meta
+        env:
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          docker save "$IMAGE:$VERSION" | gzip -6 > "out/$IMAGE-$VERSION.tar.gz"
+          image_id=$(docker image inspect "$IMAGE:$VERSION" --format '{{.Id}}')
+          {
+            echo "image=$IMAGE:$VERSION"
+            echo "version=$VERSION"
+            echo "git_sha=$SHA"
+            echo "image_id=$image_id"
+            echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "run=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > out/image-metadata.txt
+          (cd out && sha256sum "$IMAGE-$VERSION.tar.gz" "$IMAGE-$VERSION.sbom.cdx.json" trivy-report.txt image-metadata.txt > SHA256SUMS)
+          cat out/image-metadata.txt out/SHA256SUMS
+          echo "image_id=$image_id" >> "$GITHUB_OUTPUT"
+          echo "artifact=$IMAGE-$VERSION" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Image $IMAGE:$VERSION"
+            echo "- commit: \`$SHA\`"
+            echo "- image ID: \`$image_id\`"
+            echo "- Trivy HIGH/CRITICAL: none (gate passed)"
+            echo '```'; cat out/SHA256SUMS; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ${{ steps.meta.outputs.artifact }}
+          path: out/
+          retention-days: 14
+          if-no-files-found: error

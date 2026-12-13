@@ -1,0 +1,61 @@
+# CD on main for dv-aibol-amantai-8254: runs only after the `ci` workflow SUCCEEDED for a push to
+# main, and builds exactly that verified commit (workflow_run.head_sha). Output: scanned image
+# tar.gz + SBOM + checksums as an artifact, and a signed build-provenance attestation (Sigstore).
+# No ECR push and no deploy from GitHub: Learner Lab has no OIDC role / long-lived keys (ADR 0007).
+name: cd
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-main
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.s.outputs.sha }}
+      version: ${{ steps.s.outputs.version }}
+    steps:
+      - id: s
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "bad sha"; exit 1; }
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "version=sha-${SHA:0:12}" >> "$GITHUB_OUTPUT"
+          echo "verified commit on main: $SHA (ci run ${{ github.event.workflow_run.html_url }})" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: gate
+    uses: ./.github/workflows/build-image.yml
+    with:
+      sha: ${{ needs.gate.outputs.sha }}
+      version: ${{ needs.gate.outputs.version }}
+
+  attest:
+    needs: [gate, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write       # OIDC token ONLY for the Sigstore signature; no cloud access (ADR 0007)
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: out
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: out/*.tar.gz

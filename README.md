@@ -103,6 +103,12 @@ ops/healthcheck.sh
 | data lost | `ops/restore.sh --verify latest` (test on a temporary copy), then `ops/restore.sh --to-production <key> --confirm-overwrite` | take `ops/backup.sh` first |
 | bad release | `k3s kubectl -n dv-aibol-amantai-8254 rollout undo deploy/dv-aibol-amantai-8254-app` | `rollout history`, `/info` version |
 
+## Release and rollback
+
+- **Every merge to main:** workflow `cd` builds the verified commit, scans it (Trivy gate), and stores the image tar + SBOM + checksums as an artifact with a signed provenance attestation. It does not push or deploy (ADR 0007).
+- **A release:** update `CHANGELOG.md`, then `git tag vX.Y.Z && git push origin vX.Y.Z`. Workflow `release` creates the GitHub Release and stops at the `production` environment until the reviewer approves. Then run `ops/deploy.sh X.Y.Z` with the lab credentials in env vars.
+- **Rollback:** `ops/deploy.sh --rollback` (≈ 13 s) or `ops/deploy.sh <previous version>`; see [docs/rollback.md](docs/rollback.md).
+
 ## Repository layout
 
 ```
