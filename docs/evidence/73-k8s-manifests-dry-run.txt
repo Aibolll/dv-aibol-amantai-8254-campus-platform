@@ -1,0 +1,93 @@
+kubectl kustomize k8s/ ; kubeconform -strict -kubernetes-version 1.34.0 ; trivy config --severity HIGH,CRITICAL /src ; ops/node_exec.sh: k3s kubectl apply --dry-run=client -f <rendered k8s/> (on the node, nothing created)
+2026-12-13 15:43:29 UTC
+
+## 1. rendered resources (kubectl kustomize k8s/, client v1.34.1)
+Namespace                dv-aibol-amantai-8254              ns=-
+ServiceAccount           dv-aibol-amantai-8254-app          ns=dv-aibol-amantai-8254
+ConfigMap                dv-aibol-amantai-8254-app-config   ns=dv-aibol-amantai-8254
+Service                  dv-aibol-amantai-8254-app          ns=dv-aibol-amantai-8254
+Deployment               dv-aibol-amantai-8254-app          ns=dv-aibol-amantai-8254
+HorizontalPodAutoscaler  dv-aibol-amantai-8254-app          ns=dv-aibol-amantai-8254
+Ingress                  dv-aibol-amantai-8254-app          ns=dv-aibol-amantai-8254
+
+## 2. key values (grep on rendered output)
+6:    pod-security.kubernetes.io/enforce: restricted
+54:  type: ClusterIP
+66:  replicas: 2
+96:        image: 633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.0
+105:            path: /healthz
+116:            path: /readyz
+122:            cpu: 500m
+123:            memory: 256Mi
+125:            cpu: 100m
+126:            memory: 128Mi
+128:          allowPrivilegeEscalation: false
+132:          readOnlyRootFilesystem: true
+133:          runAsNonRoot: true
+137:            path: /healthz
+151:        runAsNonRoot: true
+183:  maxReplicas: 4
+188:        averageUtilization: 60
+191:  minReplicas: 2
+208:  ingressClassName: traefik
+
+## 3. kubeconform v0.6.7 (offline schema validation, strict)
+Summary: 7 resources found in 1 file - Valid: 7, Invalid: 0, Errors: 0, Skipped: 0
+exit=0
+
+## 4. trivy 0.77.0 config, whole repo (Dockerfile, compose, terraform, k8s), HIGH/CRITICAL
+
+Report Summary
+
+┌───────────────────────────────┬────────────┬───────────────────┐
+│            Target             │    Type    │ Misconfigurations │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ Dockerfile                    │ dockerfile │         0         │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ k8s/app/configmap.yaml        │ kubernetes │         0         │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ k8s/app/deployment.yaml       │ kubernetes │         0         │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ k8s/app/hpa.yaml              │ kubernetes │         0         │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ k8s/app/ingress.yaml          │ kubernetes │         0         │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ k8s/app/service.yaml          │ kubernetes │         0         │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ k8s/app/serviceaccount.yaml   │ kubernetes │         0         │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ k8s/namespace.yaml            │ kubernetes │         0         │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ terraform                     │ terraform  │         0         │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ terraform/compute.tf          │ terraform  │         0         │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ terraform/network.tf          │ terraform  │         0         │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ terraform/registry_storage.tf │ terraform  │         0         │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ terraform/secrets.tf          │ terraform  │         0         │
+├───────────────────────────────┼────────────┼───────────────────┤
+│ terraform/security_groups.tf  │ terraform  │         0         │
+└───────────────────────────────┴────────────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+exit=0
+
+## 5. kubectl apply --dry-run=client on the k3s node via SSM (ops/node_exec.sh). Nothing is created:
+##    the last line proves the namespace still does not exist after the dry run.
+Client Version: v1.36.7+k3s1
+Kustomize Version: v5.8.1
+namespace/dv-aibol-amantai-8254 created (dry run)
+serviceaccount/dv-aibol-amantai-8254-app created (dry run)
+configmap/dv-aibol-amantai-8254-app-config created (dry run)
+service/dv-aibol-amantai-8254-app created (dry run)
+deployment.apps/dv-aibol-amantai-8254-app created (dry run)
+horizontalpodautoscaler.autoscaling/dv-aibol-amantai-8254-app created (dry run)
+ingress.networking.k8s.io/dv-aibol-amantai-8254-app created (dry run)
+exit=0
+Error from server (NotFound): namespaces "dv-aibol-amantai-8254" not found
+
+[ssm status: Success, remote exit code: 0]

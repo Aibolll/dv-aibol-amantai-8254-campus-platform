@@ -1,0 +1,12 @@
+# Namespace for everything of variant dv-aibol-amantai-8254 (Career Fair Booths).
+# Pod Security Admission "restricted": the API server rejects pods that run as root,
+# allow privilege escalation, keep Linux capabilities or lack a seccomp profile.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dv-aibol-amantai-8254
+  labels:
+    app.kubernetes.io/part-of: dv-aibol-amantai-8254
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted

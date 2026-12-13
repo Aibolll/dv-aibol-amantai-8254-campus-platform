@@ -137,7 +137,25 @@ Push: `aws ecr get-login-password | docker login --password-stdin` (student's sh
 ## 6. Orchestration (k3s)
 **Cluster:** one k3s server on EC2 (`dv-aibol-amantai-8254-k3s-server`, t3.medium, private IP 10.148.1.223), k3s `v1.36.7+k3s1`, containerd 2.3.7, Ubuntu 24.04.5; status **Ready**; system pods (CoreDNS, Traefik, local-path-provisioner, metrics-server) Running. `default-local-storage-path` = `/mnt/k3s-data/local-path` (separate EBS volume), `secrets-encryption: true`. Memory after boot: 3.8 GiB total, ~2.6 GiB available. Evidence `27-k8s-nodes-wide.txt`.
 
-_TODO: app Deployment / Service / Ingress / HPA / ConfigMap / Secret, MySQL StatefulSet, scaling, rolling update, rollback (evidence 28–32)._
+**App manifests** (`k8s/`, plain YAML + Kustomize, `kubectl apply -k k8s/`). Written and validated, **not deployed yet**:
+
+| File | Object | Key settings |
+|---|---|---|
+| `k8s/namespace.yaml` | Namespace `dv-aibol-amantai-8254` | Pod Security Admission `enforce: restricted` (root / privileged pods are rejected) |
+| `k8s/app/serviceaccount.yaml` | ServiceAccount `dv-aibol-amantai-8254-app` | `automountServiceAccountToken: false` (app never calls the K8s API) |
+| `k8s/app/configmap.yaml` | ConfigMap `dv-aibol-amantai-8254-app-config` | APP_NAME, log format, `DB_URL` with the `${DB_PASSWORD}` placeholder (filled by the app from `DB_PASSWORD_FILE`, `app/config.py`), S3 bucket; no secret values |
+| `k8s/app/deployment.yaml` | Deployment `dv-aibol-amantai-8254-app` | `replicas: 2`; image `…/dv-aibol-amantai-8254-app:0.1.0` (immutable ECR tag, never `latest`); requests 100m/128Mi, limits 500m/256Mi; startup + liveness `/healthz`, readiness `/readyz` (MySQL + S3); `runAsNonRoot`, uid 10001, `readOnlyRootFilesystem`, drop ALL caps, seccomp RuntimeDefault; RollingUpdate `maxSurge 1 / maxUnavailable 0` + `preStop sleep 5` for zero-error rollouts; password policy env 16 / no symbol; secrets as files from Secret `dv-aibol-amantai-8254-app-secrets` |
+| `k8s/app/service.yaml` | Service `dv-aibol-amantai-8254-app` | ClusterIP, port 80 → 8000 |
+| `k8s/app/ingress.yaml` | Ingress `dv-aibol-amantai-8254-app` | `ingressClassName: traefik`, no host rule (public IP changes after lab restart, no Elastic IP) |
+| `k8s/app/hpa.yaml` | HPA `dv-aibol-amantai-8254-app` | `autoscaling/v2`, CPU `averageUtilization: 60`, min 2 / max 4 (4 × 256Mi fits the t3.medium budget) |
+
+Validation (evidence `73-k8s-manifests-dry-run.txt`): `kubectl kustomize` renders 7 objects; kubeconform strict (K8s 1.34 schemas) 7/7 valid; Trivy config on the whole repo 0 HIGH/CRITICAL; `kubectl apply --dry-run=client` on the k3s node → 7 × `created (dry run)`, namespace still absent afterwards.
+
+Pods get AWS access only through the node role: IMDSv2 with `http_put_response_hop_limit = 2` (`terraform/compute.tf`, live value checked: `HttpPutResponseHopLimit: 2`), because the extra network hop from the pod network would drop an IMDSv2 token reply with hop limit 1.
+
+Prerequisites before the deploy: MySQL StatefulSet + Service `dv-aibol-amantai-8254-mysql` (MySQL module), Secret `dv-aibol-amantai-8254-app-secrets` from Secrets Manager and pull secret `dv-aibol-amantai-8254-ecr` (secrets module).
+
+_TODO: deploy, evidence 28–32 (resources, URL, HPA scaling, rolling update with zero errors, rollback)._
 
 ## 7. Database (MySQL)
 _TODO_
