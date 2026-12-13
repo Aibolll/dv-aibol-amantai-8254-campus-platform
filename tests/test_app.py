@@ -75,8 +75,32 @@ def test_password_checker(client):
     weak = client.post("/api/admin/check-password", json={"password": "password"}).json()
     assert weak["ok"] is False
     assert weak["rules"]["not_common"] is False
-    assert check_password("Str0ng!Passw0rd#2026")["ok"] is True
     assert check_password("Short1!", min_length=12)["rules"]["min_length"] is False
+
+
+def test_password_policy_variant_16_no_symbol(client):
+    def check(pw: str) -> dict:
+        return client.post("/api/admin/check-password", json={"password": pw}).json()
+
+    # 16+ chars, upper+lower+digit, no symbol -> accepted (symbol not required)
+    strong = check("CareerFairBooths2026")
+    assert strong["ok"] is True
+    assert strong["min_length"] == 16
+    assert strong["require_symbol"] is False
+    assert strong["has_symbol"] is False
+    # 15 chars -> rejected by length
+    assert check("CareerFair20261")["rules"]["min_length"] is False
+    assert check("CareerFair20261")["ok"] is False
+    # 16 chars but no digit / no upper -> rejected
+    assert check("CareerFairBoothsX")["ok"] is False
+    assert check("careerfairbooths2026")["ok"] is False
+    # common password padded to 16 -> rejected
+    assert check("passwordpassword")["ok"] is False
+
+
+def test_password_symbol_can_be_required():
+    assert check_password("CareerFairBooths2026", require_symbol=True)["ok"] is False
+    assert check_password("CareerFair!Booths2026", require_symbol=True)["ok"] is True
 
 
 def test_secret_key_required(monkeypatch):
