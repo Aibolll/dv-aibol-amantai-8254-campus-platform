@@ -14,11 +14,11 @@ Evidence files are in `docs/evidence/` (flat folder, `NN-<section>-<description>
 | Field | Value | Where applied (files) |
 |---|---|---|
 | theme | Career fair booths | `README.md` (title), `app/config.py` (APP_NAME default), `app/db.py` (`Booth` model, table `booths`), `app/main.py` (`/api/booths`, `booths_total`), `.env.example`, `tests/test_app.py` |
-| resource_prefix | `dv-aibol-amantai-8254` | `compose.yaml` (project/image name), `deploy/local/*`, _TODO: terraform/, k8s/_ |
-| vpc_cidr | `10.148.0.0/16` | _TODO: terraform/_ |
+| resource_prefix | `dv-aibol-amantai-8254` | `compose.yaml` (project/image name), `deploy/local/*`, `terraform/variables.tf` (`prefix`) → every AWS name/`Name` tag (VPC, subnets, RTs, SG, EC2, EBS, ECR, S3, Secrets Manager), _TODO: k8s/_ |
+| vpc_cidr | `10.148.0.0/16` | `terraform/variables.tf` (`vpc_cidr`, subnets `10.148.1.0/24` public, `10.148.2.0/24` private), `terraform/network.tf` |
 | db_engine | mysql | `compose.yaml` (mysql:8.4.6), `.env.example` (DB_URL), _TODO: k8s/ StatefulSet, sql/roles.mysql.sql_ |
 | clickhouse_required | no | ClickHouse removed from `compose.yaml` |
-| cluster | k3s-1-node | _TODO: terraform/ user-data_ |
+| cluster | k3s-1-node | `terraform/compute.tf` (one `aws_instance`), `terraform/user_data.sh.tftpl` (k3s server), `docs/adr/0001-single-node-k3s-on-ec2.md` |
 | logging_stack | loki-alloy | _TODO_ |
 | password_min_length | 16 | `.env.example`, `app/security.py` (DEFAULT_MIN_LENGTH=16), `app/config.py` (default 16), `ops/check_password_policy.sh` + CI job `password-policy`, `tests/test_app.py`, _TODO: MySQL validate_password_ |
 | password_require_symbol | no | `app/security.py` (DEFAULT_REQUIRE_SYMBOL=False), `app/config.py` (PASSWORD_REQUIRE_SYMBOL=false), CI job `password-policy`, _TODO: MySQL validate_password.special_char_count=0_ |
@@ -26,7 +26,7 @@ Evidence files are in `docs/evidence/` (flat folder, `NN-<section>-<description>
 | alert_error_rate_pct | 5 | _TODO: Prometheus rules_ |
 | alert_p95_ms | 600 | _TODO: Prometheus rules_ |
 | backup_cron_utc | `53 4 * * *` | _TODO: k8s/ CronJob_ |
-| backup_retention_days | 30 | _TODO: terraform/ S3 lifecycle_ |
+| backup_retention_days | 30 | `terraform/variables.tf` (`backup_retention_days`), `terraform/registry_storage.tf` (S3 lifecycle expiration + noncurrent expiration 30 days) |
 
 Evidence: `03-docker-compose-booths-api.txt`.
 
@@ -64,7 +64,32 @@ Note: the project has one developer, so the required number of approving reviews
 _TODO: ≥ 8 merged PRs (`07-git-merged-prs.txt`), tags v0.1.0 / v0.2.0 / v1.0.0 + Releases + `CHANGELOG.md` (`08-git-tags-releases.txt`), tag `final`._
 
 ## 4. Cloud and network
-_TODO: VPC, subnets, route tables, firewall rule table (rule, source, port, why), MySQL unreachable proof, instance profile._
+Defined in `terraform/network.tf` and `terraform/security_groups.tf`; design decision in `docs/adr/0001-single-node-k3s-on-ec2.md`.
+
+| Resource | Name | CIDR / value | Route table |
+|---|---|---|---|
+| VPC | `dv-aibol-amantai-8254-vpc` | `10.148.0.0/16` | — |
+| Public subnet (us-east-1a) | `dv-aibol-amantai-8254-public-a` | `10.148.1.0/24` | `dv-aibol-amantai-8254-rt-public`: local + `0.0.0.0/0 → IGW` |
+| Private subnet (us-east-1a) | `dv-aibol-amantai-8254-private-a` | `10.148.2.0/24` | `dv-aibol-amantai-8254-rt-private`: local only |
+| Internet gateway | `dv-aibol-amantai-8254-igw` | — | — |
+
+The private subnet holds **no instances** (honest note): with a single k3s node and no NAT gateway (≈ $32/month) there is nothing to place there; it is ready for a second node. Its route table has only the local route (evidence `20-network-vpc-subnets-routes.txt`).
+
+**Firewall rules** — security group `dv-aibol-amantai-8254-sg-k3s-node` (the VPC default SG is emptied):
+
+| Rule | Source | Port | Why |
+|---|---|---|---|
+| ingress HTTP | `0.0.0.0/0` | 80/tcp | Traefik ingress, public app URL |
+| ingress HTTPS | `0.0.0.0/0` | 443/tcp | Traefik ingress (TLS) |
+| ingress SSH (optional) | `var.ssh_allowed_cidr` = my IP `/32`; rule absent when null | 22/tcp | admin access; default is SSM Session Manager with no open port |
+| ingress intra-VPC | `10.148.0.0/16` | all | node-to-node traffic for a future 2nd node |
+| egress | `0.0.0.0/0` | all | apt, k3s installer, ECR pulls, S3 backups, Secrets Manager, SSM (no NAT/VPC endpoints; Trivy exception AWS-0104) |
+| **MySQL** | **nowhere** | **3306 never opened** | DB is a ClusterIP Service inside k3s only |
+| **Kubernetes API** | **nowhere** | **6443 never opened** | kubectl is used on the node via SSM |
+
+**Node identity.** The EC2 instance uses the existing `LabInstanceProfile` (`LabRole`) via a data source; there are no `aws_iam_*` resources and no access keys on the VM. IMDSv2 is required (hop limit 2 so the in-cluster ECR token refresher can use the role).
+
+_TODO after apply: `20-network-vpc-subnets-routes.txt`, `21-network-security-groups.txt`, `22-network-mysql-unreachable.txt`, `23-network-node-identity-no-keys.txt`._
 
 ## 5. Docker and registry
 - Multi-stage `Dockerfile`, non-root user `app` (uid 10001), HEALTHCHECK on `/healthz`.
@@ -93,7 +118,14 @@ _TODO_
 
 All jobs are defined in `.github/workflows/ci.yml`. Scanner images are pinned to versions and run as plain `docker run` (no third-party marketplace actions for scanners, so a hijacked action tag cannot run in CI).
 
-**Accepted exceptions:** none. The file `.trivyignore` exists and requires ID, reason, owner and review date for every entry.
+**Accepted exceptions** (`.trivyignore.yaml`, each scoped to one file with a written reason):
+
+| ID | Severity | File | Reason |
+|---|---|---|---|
+| AWS-0104 | CRITICAL | `terraform/security_groups.tf` | unrestricted egress: no NAT/VPC endpoints in the lab, node must reach ECR, S3, Secrets Manager, SSM, apt over HTTPS; ingress stays restricted |
+| AWS-0132 | HIGH | `terraform/registry_storage.tf` | SSE-S3 instead of a customer managed KMS key: IAM is fixed in the lab, a CMK policy cannot be scoped to a least-privilege role |
+
+No image (CVE) exceptions.
 
 **Password policy (variant: min 16, symbol not required).** `app/security.py` requires length ≥ 16, an upper-case letter, a lower-case letter, a digit and "not a common password"; a symbol is reported (`has_symbol`) but not required (`PASSWORD_REQUIRE_SYMBOL=false`). This mirrors MySQL `validate_password` (length=16, mixed_case_count=1, number_count=1, special_char_count=0). The CI job starts the app with a throwaway `SECRET_KEY` generated inside the job (masked, never printed) and checks 6 weak examples (must be rejected, including a 15-char one and a common 16-char one) and 3 strong ones (must be accepted, including `CareerFairBooths2026` without a symbol).
 
@@ -116,10 +148,32 @@ _TODO_
 _TODO_
 
 ## 13. Infrastructure as Code (Terraform)
-_TODO_
+Code in `terraform/` (Terraform ≥ 1.6, tested with 1.17.3; providers `hashicorp/aws` 6.75.0, `hashicorp/random` 3.9.1, pinned in the committed `.terraform.lock.hcl`). Variables and outputs are documented in `terraform/README.md`.
+
+| What | Resource(s) | Variant / security detail |
+|---|---|---|
+| Network | `aws_vpc`, 2 × `aws_subnet`, `aws_internet_gateway`, 2 × `aws_route_table` (+ associations), `aws_default_security_group` | `10.148.0.0/16`; private RT without internet route |
+| Firewall | `aws_security_group` + `aws_vpc_security_group_*_rule` | only 80/443 public; SSH only `/32` (validated, never `0.0.0.0/0`) |
+| Compute + k3s | `aws_instance` (t3.medium, Ubuntu 24.04), user-data `user_data.sh.tftpl` | `LabInstanceProfile`, IMDSv2, encrypted gp3, k3s `v1.36.7+k3s1` as systemd service |
+| PVC storage | `aws_ebs_volume` + `aws_volume_attachment` | separate encrypted 20 GB gp3 for MySQL/Prometheus/Loki data |
+| Registry | `aws_ecr_repository` + lifecycle policy | IMMUTABLE tags (SHA + semver, no overwrite), scan on push |
+| Backups | `aws_s3_bucket` + versioning, SSE (AES256), public access block, ownership, TLS-only policy, lifecycle | expiration **30 days** (current + noncurrent) |
+| Secrets | `aws_secretsmanager_secret` + version, `random_password` | 6 secrets `dv-aibol-amantai-8254/*`, 16+ chars, no symbol; `ignore_changes` so rotation happens outside Terraform; `recovery_window_in_days = 0` for destroy/re-apply |
+
+**Lab guardrails in code:** region validated to `us-east-1`; instance type validated to nano…large; total EBS validated ≤ 100 GB; no `aws_iam_*`; no NAT, ALB or Elastic IP.
+
+**State:** local `terraform/terraform.tfstate`, gitignored (`*.tfstate`, `*.tfstate.*`, `.terraform/`, saved plans `tfplan`/`*.tfplan`); `.terraform.lock.hcl` is committed. State and plans contain the generated secret values, so it is never committed. An S3 backend was not used because the lab account and its bucket are temporary.
+
+**IaC scan:** `trivy config` in CI job `iac-scan` covers `terraform/`; 0 HIGH/CRITICAL after two documented exceptions in `.trivyignore.yaml` (AWS-0104 egress, AWS-0132 CMK).
+
+_TODO: `17-iac-terraform-plan.txt`, `18-iac-terraform-apply.txt`, `19-iac-terraform-plan-clean.txt`, `54-iac-destroy-reapply.txt`._
 
 ## 14. Architecture decisions (ADRs)
-_TODO: links to docs/adr/0001-…0004-…_
+| ADR | Decision |
+|---|---|
+| [0001](docs/adr/0001-single-node-k3s-on-ec2.md) | single-node k3s on one EC2 t3.medium, no NAT, MySQL inside the cluster, private subnet empty |
+
+_TODO: 0002 Loki + Alloy, 0003 how secrets reach pods, 0004 backup strategy._
 
 ## 15. Cost and teardown
 _TODO: Pricing Calculator estimate, COST_LOG.md summary, terraform destroy output._

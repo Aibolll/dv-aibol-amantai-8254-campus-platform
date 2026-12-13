@@ -4,7 +4,7 @@
 #   test            lint (ruff) + unit tests (pytest)
 #   gitleaks        secret scan over the FULL git history
 #   pip-audit       known vulnerabilities in Python dependencies
-#   trivy-image     build the image, fail on HIGH/CRITICAL CVEs (exceptions: .trivyignore)
+#   trivy-image     build the image, fail on HIGH/CRITICAL CVEs (exceptions: .trivyignore.yaml)
 #   iac-scan        trivy config: Dockerfile, compose, terraform/, k8s/ misconfigurations
 #   password-policy start the app, call /api/admin/check-password (min 16, no symbol)
 name: ci
@@ -72,7 +72,7 @@ jobs:
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src" "$TRIVY_IMAGE" \
             image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
-            --ignorefile /src/.trivyignore dv-aibol-amantai-8254-app:ci-${{ github.sha }}
+            --ignorefile /src/.trivyignore.yaml dv-aibol-amantai-8254-app:ci-${{ github.sha }}
 
   iac-scan:
     runs-on: ubuntu-latest
@@ -81,7 +81,7 @@ jobs:
       - name: trivy config (Dockerfile, compose, terraform, k8s)
         run: |
           docker run --rm -v "$PWD:/src" "$TRIVY_IMAGE" \
-            config --severity HIGH,CRITICAL --exit-code 1 --ignorefile /src/.trivyignore /src
+            config --severity HIGH,CRITICAL --exit-code 1 --ignorefile /src/.trivyignore.yaml /src
 
   password-policy:
     runs-on: ubuntu-latest

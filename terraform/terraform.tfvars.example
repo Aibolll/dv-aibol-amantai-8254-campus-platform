@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (gitignored) only if you need to change defaults.
+# Never put AWS credentials here: they come from environment variables.
+
+# SSH is optional. Leave null to use SSM Session Manager only.
+# ssh_allowed_cidr = "203.0.113.10/32"   # your public IP, /32 only
+# key_name         = "vockey"            # Learner Lab default key pair
+
+# instance_type    = "t3.medium"

@@ -1,0 +1,21 @@
+# Accepted Trivy exceptions for dv-aibol-amantai-8254 (Career Fair Booths).
+# Each entry is scoped to ONE file and has a written reason. Review before the defence / v1.0.0.
+# Accepted by: Aibol Amantai. Review by: 2026-12-14.
+
+misconfigurations:
+  - id: AWS-0104
+    paths:
+      - "terraform/security_groups.tf"
+    statement: >-
+      Unrestricted EGRESS from the k3s node. Learner Lab has no NAT gateway or VPC endpoints
+      (cost), and the node must reach ECR, S3, Secrets Manager, SSM, apt and the k3s installer
+      over HTTPS. Ingress stays restricted (80/443 public, 22 only from one /32, no 3306/6443).
+      Ideal: VPC endpoints + egress limited to 443 and the VPC CIDR.
+
+  - id: AWS-0132
+    paths:
+      - "terraform/registry_storage.tf"
+    statement: >-
+      Backup bucket uses SSE-S3 (AES256) instead of a customer managed KMS key. In Learner Lab
+      IAM cannot be changed, so a CMK key policy cannot be scoped to a least-privilege role; the
+      node uses the shared LabRole. Data is still encrypted at rest, versioned, TLS-only and not public.
