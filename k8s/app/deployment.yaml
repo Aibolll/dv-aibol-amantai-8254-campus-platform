@@ -6,6 +6,9 @@ metadata:
   labels:
     app.kubernetes.io/name: dv-aibol-amantai-8254-app
     app.kubernetes.io/version: "0.1.0"
+  annotations:
+    # Shown in `kubectl rollout history` (REVISION / CHANGE-CAUSE).
+    kubernetes.io/change-cause: "image 0.1.0 (initial deploy from git)"
 spec:
   # 2 replicas at start; afterwards the HPA (min 2, max 4) owns the count.
   replicas: 2

@@ -98,7 +98,7 @@ The private subnet holds **no instances** (honest note): with a single k3s node 
 
 **Node identity.** The EC2 instance uses the existing `LabInstanceProfile` (`LabRole`) via a data source; there are no `aws_iam_*` resources and no access keys on the VM. IMDSv2 is required (hop limit 2 so the in-cluster ECR token refresher can use the role).
 
-Console screenshots: `63-network-vpc-resource-map.png` (VPC resource map: 2 subnets, route tables, IGW), `64-network-sg-inbound-rules.png` (only 443, 80 public; no 22, no 3306; re-take after the 16:47 UTC hardening), `65-network-ec2-instance-role.png` (t3.medium, IAM role **LabRole**, **IMDSv2 Required**, private IP 10.148.1.223).
+Console screenshots: `63-network-vpc-resource-map.png` (VPC resource map: 2 subnets, route tables, IGW), `64-network-sg-inbound-rules.png` (only 443, 80 public; no 22, no 3306; re-taken after the 16:47 UTC hardening), `65-network-ec2-instance-role.png` (t3.medium, IAM role **LabRole**, **IMDSv2 Required**, private IP 10.148.1.223).
 
 **Proof (2026-12-13, CLI and SSM Run Command):**
 
@@ -154,7 +154,12 @@ Pods get AWS access only through the node role: IMDSv2 with `http_put_response_h
 
 Prerequisites before the deploy: MySQL StatefulSet + Service `dv-aibol-amantai-8254-mysql` (MySQL module), Secret `dv-aibol-amantai-8254-app-secrets` from Secrets Manager and pull secret `dv-aibol-amantai-8254-ecr` (secrets module).
 
-_TODO: deploy, evidence 28–32 (resources, URL, HPA scaling, rolling update with zero errors, rollback)._
+**ECR image pull secret (token lives 12 h).** `dv-aibol-amantai-8254-ecr` (type `kubernetes.io/dockerconfigjson`) is refreshed on the node by the systemd timer `dv-aibol-amantai-8254-ecr-refresh.timer`: 2 min after every boot (lab restarts!) and every 6 h, so a valid token always has ≥ 6 h left. The node's instance profile gets the token; it reaches `kubectl` only through a `/dev/fd` pipe, the log shows only its length (`ops/node/ecr-refresh.sh`, units in `ops/node/`, managed by `ops/ecr_refresh.sh install|run|status`). Chosen over a CronJob because the two helper images would add 35 HIGH findings (aws-cli 14 + kubectl 21) and Secret-writing RBAC: ADR `docs/adr/0003-ecr-pull-secret-node-timer.md`. Before a demo: `ops/ecr_refresh.sh run`.
+**Known limitation:** the timer is installed through SSM, not by the EC2 user data (changing `user_data` needs a stopped or replaced node); it moves into user data only during the destroy → re-apply run (evidence 54).
+
+**Load tools:** `ops/load.sh hpa|rollout` runs `grafana/k6:1.8.3` from the student laptop against the public URL (`ops/load/k6-hpa.js`: 10 then 30 users; `ops/load/k6-rollout.js`: constant 20 req/s, threshold `http_req_failed rate==0`, counts answers per app version).
+
+_TODO: deploy, evidence 28–32 (resources, URL, HPA scaling, rolling update with zero errors, rollback), 75 (ECR refresh), 76 (test-row cleanup)._
 
 ## 7. Database (MySQL)
 **Engine:** self-hosted MySQL **8.4.6** (LTS, official image `mysql:8.4.6`) as a StatefulSet in k3s. No RDS/Aurora.

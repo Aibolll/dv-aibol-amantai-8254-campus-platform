@@ -1,0 +1,10 @@
+[Unit]
+Description=dv-aibol-amantai-8254: refresh the ECR pull Secret every 6 h (token lives 12 h)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=6h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -75,7 +75,7 @@ Rules:
 | 61 | `61-ci-pr4-actions-runs-green.png` | Actions list: PR #4 (security gates) runs green, history of green runs | 9, 12 | done |
 | 62 | `62-secrets-gitleaks-pre-terraform.txt` | gitleaks before the Terraform PR: full history (16 commits) + staged index, no leaks | 8, 9 | done |
 | 63 | `63-network-vpc-resource-map.png` | AWS console VPC → `dv-aibol-amantai-8254-vpc` → Resource map: 2 subnets, route tables, IGW | 4 | done |
-| 64 | `64-network-sg-inbound-rules.png` | `dv-aibol-amantai-8254-sg-k3s-node` inbound: only 443 and 80 from 0.0.0.0/0 (intra-VPC rule removed 16:47 UTC); no 22, no 3306 | 4 | screenshot needed from student (re-take: old one shows the removed rule) |
+| 64 | `64-network-sg-inbound-rules.png` | `dv-aibol-amantai-8254-sg-k3s-node` inbound: only 443 and 80 from 0.0.0.0/0 (intra-VPC rule removed 16:47 UTC); no 22, no 3306 | 4 | done (re-taken after the 16:47 UTC hardening: Inbound rules (2) = 443, 80) |
 | 65 | `65-network-ec2-instance-role.png` | `dv-aibol-amantai-8254-k3s-server`: t3.medium, IAM role LabRole, IMDSv2 Required, private 10.148.1.223, 3/3 checks | 4, 8 | done |
 | 66 | `66-db-s3-lifecycle-rule.png` | S3 lifecycle rule `dv-aibol-amantai-8254-expire-backups-30d`: entire bucket, expire day 30, noncurrent day 30 | 7 | done |
 | 67 | `67-secrets-manager-names.png` | Secrets Manager list: 6 `dv-aibol-amantai-8254/*` names, values not shown | 8 | done |
@@ -89,11 +89,10 @@ Rules:
 
 ## Screenshots the student must take (Claude cannot)
 
-Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 65, 66, 67, 69, 70, 72.
+Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72.
 
 | # | File | When | Where / how |
 |---|---|---|---|
-| 64 | `64-network-sg-inbound-rules.png` | now (re-take, overwrite the old file) | EC2 → Security Groups → `dv-aibol-amantai-8254-sg-k3s-node` → Inbound rules: only HTTP 80 and HTTPS 443 from 0.0.0.0/0 |
 | 44 | `44-monitoring-prometheus-targets.png` | monitoring module | Prometheus → Status → Targets |
 | 45 | `45-monitoring-grafana-dashboard.png` | monitoring module | Grafana → dashboard Career Fair Booths |
 | 47 | `47-monitoring-alert-firing.png` | monitoring module | Prometheus/Grafana alerts, one Firing |
