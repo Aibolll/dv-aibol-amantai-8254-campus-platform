@@ -23,6 +23,7 @@ spec:
       labels:
         app.kubernetes.io/name: dv-aibol-amantai-8254-app
         app.kubernetes.io/version: "0.1.0"
+        dv-aibol-amantai-8254/mysql-client: "true"   # allowed by the MySQL NetworkPolicy
     spec:
       serviceAccountName: dv-aibol-amantai-8254-app
       automountServiceAccountToken: false

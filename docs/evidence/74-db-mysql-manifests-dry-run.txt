@@ -1,0 +1,22 @@
+ops/k8s_apply.sh --dry-run k8s/mysql   (kubectl apply --dry-run on the k3s node via SSM; nothing is created)
+2026-12-13 16:11:04 UTC
+
+namespace dv-aibol-amantai-8254 absent -> client dry run
+namespace/dv-aibol-amantai-8254 created (dry run)
+configmap/dv-aibol-amantai-8254-mysql-config created (dry run)
+service/dv-aibol-amantai-8254-mysql created (dry run)
+service/dv-aibol-amantai-8254-mysql-headless created (dry run)
+statefulset.apps/dv-aibol-amantai-8254-mysql created (dry run)
+job.batch/dv-aibol-amantai-8254-mysql-init created (dry run)
+networkpolicy.networking.k8s.io/dv-aibol-amantai-8254-mysql created (dry run)
+configmap/dv-aibol-amantai-8254-mysql-sql created (dry run)
+namespace dv-aibol-amantai-8254 still absent: nothing was created
+
+[ssm status: Success, remote exit code: 0]
+
+## node pod CIDR (MySQL accounts are bound to host 10.42.%)
+10.42.0.0/24
+NAME                   PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
+local-path (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   false                  170m
+
+[ssm status: Success, remote exit code: 0]

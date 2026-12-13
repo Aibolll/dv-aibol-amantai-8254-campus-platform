@@ -1,0 +1,20 @@
+# Server settings (my.cnf), no secrets. Sized for the single t3.medium node.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dv-aibol-amantai-8254-mysql-config
+  labels:
+    app.kubernetes.io/name: dv-aibol-amantai-8254-mysql
+data:
+  zz-dv-aibol-amantai-8254.cnf: |
+    [mysqld]
+    # Accounts are bound to the pod network by IP ('10.42.%'), so no DNS lookups.
+    skip-name-resolve
+    character-set-server = utf8mb4
+    collation-server     = utf8mb4_0900_ai_ci
+    # Memory budget: container limit 768Mi.
+    innodb_buffer_pool_size = 256M
+    max_connections         = 60
+    performance_schema      = OFF
+    # Never log statements (they could contain data); errors go to stderr -> Loki.
+    general_log = OFF

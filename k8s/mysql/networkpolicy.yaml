@@ -1,0 +1,23 @@
+# Defence in depth inside the cluster: only pods labelled
+#   dv-aibol-amantai-8254/mysql-client: "true"
+# (app, init Job, later backup CronJob and mysqld-exporter) may open 3306 on MySQL.
+# Enforced by the network policy controller built into k3s.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dv-aibol-amantai-8254-mysql
+  labels:
+    app.kubernetes.io/name: dv-aibol-amantai-8254-mysql
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: dv-aibol-amantai-8254-mysql
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              dv-aibol-amantai-8254/mysql-client: "true"
+      ports:
+        - protocol: TCP
+          port: 3306

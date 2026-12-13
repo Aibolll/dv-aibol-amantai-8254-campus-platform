@@ -85,6 +85,7 @@ Rules:
 | 71 | `71-docker-trivy-image-0.1.0.txt` | local Trivy 0.77.0 scan of the pushed image `123c5cb7ada9` (= 0.1.0), HIGH/CRITICAL `--ignore-unfixed` → 0, exit 0 | 5, 9 | done |
 | 72 | `72-docker-ecr-images.png` | ECR console → repository `dv-aibol-amantai-8254-app` → Images: tags `0.1.0` and `123c5cb7ada9`, no `latest`, scan status | 5 | done |
 | 73 | `73-k8s-manifests-dry-run.txt` | `k8s/` rendered by Kustomize (7 objects), kubeconform strict 7/7, Trivy config repo 0 HIGH/CRITICAL, `kubectl apply --dry-run=client` on the node, namespace still absent | 6, 9 | done |
+| 74 | `74-db-mysql-manifests-dry-run.txt` | `ops/k8s_apply.sh --dry-run k8s/mysql`: 8 objects `created (dry run)`, namespace still absent; node pod CIDR 10.42.0.0/24 | 7 | done |
 
 ## Screenshots the student must take (Claude cannot)
 
@@ -111,7 +112,7 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | 4 | 4 Cloud and network | re-capture 22 after MySQL is deployed; tag the VPC main route table (`aws_default_route_table`, needs apply approval) | MySQL module / student "yes" |
 | 5 | 5 Docker and registry | done (24, 25, 26, 69, 71, 72) | — |
 | 6 | 6 Orchestration | manifests written and validated (73); deploy + evidence 28–32 (27 done) | MySQL + secrets modules |
-| 7 | 7 Database | whole section (evidence 33–40) | MySQL module |
+| 7 | 7 Database | manifests + roles written and tested (74); deploy + evidence 33–37, backup 38, restore 40 | MySQL deploy / backup module |
 | 8 | 8 Secret management | whole section (evidence 41–43) | secrets module |
 | 9 | 9 Security CI gates | re-capture 15 with `terraform/` + `k8s/` scanned | k8s manifests |
 | 10 | 10 Monitoring | whole section (evidence 44–47) | monitoring module |

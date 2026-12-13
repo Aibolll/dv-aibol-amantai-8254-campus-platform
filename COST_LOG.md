@@ -31,4 +31,4 @@ Plan: ~2 working sessions × ~5 h up + idle stopped time until destroy ≈ $0.6�
 |---|---|---|---|---|---|---|
 | 2026-12-13 | — | — | local only (Docker Compose); no AWS resources yet | 0 | $0.00 | $0.00 |
 | 2026-12-13 | — | — | lab counter at start of project: used $0.9 of $50 (evidence `00-cost-learner-lab-start.png`) | — | (lab) $0.90 | $0.90 |
-| 2026-12-13 | 13:19 UTC | (running; checkpoint 15:46 UTC) | terraform stack: t3.medium + 50 GB gp3 + 1 IPv4 + 6 secrets + ECR + S3; k3s Ready; image 0.1.0 in ECR (~99 MB compressed, ~$0.01/month storage); k8s manifests only dry-run (no extra cost) | 2.45 | ≈ $0.13 | ≈ $1.03 (lab $0.90 + this session) |
+| 2026-12-13 | 13:19 UTC | (running; checkpoint 16:12 UTC) | terraform stack: t3.medium + 50 GB gp3 + 1 IPv4 + 6 secrets + ECR + S3; k3s Ready; image 0.1.0 in ECR (~99 MB compressed, ~$0.01/month storage); k8s manifests only dry-run (no extra cost). 15:5x UTC lab timer renewed (new end 19:50 UTC); the instance kept running, public IP unchanged 34.229.227.252 | 2.9 | ≈ $0.16 | ≈ $1.06 (lab $0.90 + this session) |

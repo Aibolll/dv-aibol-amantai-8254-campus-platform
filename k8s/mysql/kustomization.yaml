@@ -1,0 +1,17 @@
+# MySQL for dv-aibol-amantai-8254. Applied with: ops/k8s_apply.sh k8s/mysql
+# (the script also creates the ConfigMap dv-aibol-amantai-8254-mysql-sql from sql/*.sql,
+# because Kustomize may not read files outside this folder).
+# Secret dv-aibol-amantai-8254-mysql is NOT here: ops/sync_secrets.sh creates it from Secrets Manager.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dv-aibol-amantai-8254
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: dv-aibol-amantai-8254
+    includeSelectors: false
+resources:
+  - configmap.yaml
+  - service.yaml
+  - networkpolicy.yaml
+  - statefulset.yaml
+  - init-job.yaml

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Sync AWS Secrets Manager -> Kubernetes Secrets for dv-aibol-amantai-8254.
+# Runs ON THE NODE through ops/node_exec.sh (SSM). The node reads Secrets Manager with its
+# instance profile (LabRole); values never touch this laptop, git, SSM command text or logs.
+# Inside the node values stay in shell variables and reach kubectl through /dev/fd pipes
+# (not argv, not files). Output: secret and key names with value LENGTHS only.
+#
+# Creates:
+#   dv-aibol-amantai-8254-mysql        root-password, admin-password, app-rw-password, app-ro-password
+#   dv-aibol-amantai-8254-app-secrets  db-password (= app_rw), secret-key
+#
+# Usage: ops/sync_secrets.sh [instance-id]    (namespace must exist: ops/k8s_apply.sh k8s/namespace.yaml)
+# Exit:  non-zero if a secret is missing/empty or kubectl fails.
+set -euo pipefail
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  echo "usage: $0 [instance-id]   # sync Secrets Manager -> K8s Secrets on the node" >&2
+  exit 64
+fi
+here="$(cd "$(dirname "$0")" && pwd)"
+
+"$here/node_exec.sh" "$@" <<'REMOTE'
+set -euo pipefail
+NS=dv-aibol-amantai-8254
+P=dv-aibol-amantai-8254
+k() { k3s kubectl -n "$NS" "$@"; }
+get() {
+  local v
+  v=$(aws secretsmanager get-secret-value --region us-east-1 --secret-id "$P/$1" \
+        --query SecretString --output text) || { echo "ERROR: cannot read $P/$1" >&2; exit 1; }
+  [ -n "$v" ] || { echo "ERROR: $P/$1 is empty" >&2; exit 1; }
+  printf '%s' "$v"
+}
+k3s kubectl get ns "$NS" >/dev/null || { echo "ERROR: namespace $NS missing" >&2; exit 1; }
+
+root=$(get mysql-root-password); admin=$(get mysql-admin-password)
+rw=$(get mysql-app-rw-password); ro=$(get mysql-app-ro-password); key=$(get app-secret-key)
+
+# printf is a bash builtin: the value is not visible in the process list.
+k create secret generic "$P-mysql" \
+  --from-file=root-password=<(printf '%s' "$root") \
+  --from-file=admin-password=<(printf '%s' "$admin") \
+  --from-file=app-rw-password=<(printf '%s' "$rw") \
+  --from-file=app-ro-password=<(printf '%s' "$ro") \
+  --dry-run=client -o yaml | k label --local -f - app.kubernetes.io/part-of=$P managed-by=ops-sync-secrets -o yaml \
+  | k apply -f -
+k create secret generic "$P-app-secrets" \
+  --from-file=db-password=<(printf '%s' "$rw") \
+  --from-file=secret-key=<(printf '%s' "$key") \
+  --dry-run=client -o yaml | k label --local -f - app.kubernetes.io/part-of=$P managed-by=ops-sync-secrets -o yaml \
+  | k apply -f -
+unset root admin rw ro key
+
+echo "--- synced (value lengths only, values never printed) ---"
+for s in "$P-mysql" "$P-app-secrets"; do
+  k get secret "$s" -o go-template='{{.metadata.name}}:{{range $k, $v := .data}} {{$k}}=***({{len (base64decode $v)}} chars){{end}}{{"\n"}}'
+done
+REMOTE
