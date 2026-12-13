@@ -1,0 +1,19 @@
+# MySQL backup for dv-aibol-amantai-8254. Applied with: ops/k8s_apply.sh k8s/backup
+# restore-test-pod.yaml is NOT listed: ops/restore.sh creates that pod on demand and deletes it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dv-aibol-amantai-8254
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: dv-aibol-amantai-8254
+    includeSelectors: false
+resources:
+  - cronjob.yaml
+  - networkpolicy-restore-test.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: dv-aibol-amantai-8254-backup-scripts
+    files:
+      - scripts/upload.py
+      - scripts/fetch.py

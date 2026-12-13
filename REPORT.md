@@ -38,7 +38,20 @@ _TODO: Mermaid diagram (public/private marked), components, request flow._
 
 **Remote operations:** `ops/node_exec.sh` runs commands on the node through SSM Run Command (`set -euo pipefail`, usage message, exit code = remote exit code).
 
-_TODO: `ops/backup.sh`, `ops/restore.sh`, `ops/healthcheck.sh`, backup CronJob, troubleshooting section (evidence 53)._
+**Ops scripts** (all `set -euo pipefail`, usage on wrong arguments with exit 64, non-zero exit on failure, secrets only via mounted files / `/dev/fd`, never printed):
+
+| Script | What it does | Exit codes |
+|---|---|---|
+| `ops/backup.sh` | creates a Job from CronJob `dv-aibol-amantai-8254-mysql-backup`, waits, prints S3 key, size, SHA-256 | 0 uploaded, 1 failed |
+| `ops/restore.sh --verify [latest\|KEY]` | restore test on a temporary MySQL (production untouched): load, compare, delete, load again | 0 ok, 1 mismatch / failure |
+| `ops/restore.sh --to-production KEY --confirm-overwrite` | break-glass restore into production | 2 refused without the flag |
+| `ops/healthcheck.sh` | URL `/healthz` `/readyz`, newest backup ≤ 26 h, k3s, node, pods, MySQL ping, ECR secret age, timer, disk | number of failed checks |
+| `ops/ecr_refresh.sh`, `ops/sync_secrets.sh`, `ops/k8s_apply.sh`, `ops/node_exec.sh`, `ops/load.sh` | see sections 6 and 8 | non-zero on failure |
+
+**Scheduled backup:** Kubernetes CronJob `53 4 * * *` with `timeZone: Etc/UTC` (`k8s/backup/cronjob.yaml`, section 7).
+**Troubleshooting:** README section "Troubleshooting (app is down)" (symptom → commands → what to look for).
+
+_TODO: evidence 38, 40, 53 (backup run, restore test, scripts and healthcheck output) after the cluster step._
 
 ## 3. Git workflow
 **Flow.** Every change starts as a GitHub Issue, is done on its own branch (`feat/…`, `ci/…`, `fix/…`, `docs/…`), goes through a Pull Request with CI, and is squash-merged into `main` on GitHub. Commit messages follow Conventional Commits (`feat:`, `fix:`, `ci:`, `docs:`, `chore:`).
@@ -218,7 +231,13 @@ Pre-deploy test (local Docker, network 10.42.0.0/16, throwaway passwords): polic
 
 Evidence queries ran from a temporary client pod (`mysql-client` label, passwords via `/dev/fd`), deleted afterwards.
 
-_TODO: backup CronJob `53 4 * * *` to S3 (38), tested restore (40)._
+**Backup and restore** (ADR `docs/adr/0004-mysql-backup-strategy.md`), files written and tested locally, cluster step pending:
+- CronJob `dv-aibol-amantai-8254-mysql-backup`: `schedule: "53 4 * * *"`, `timeZone: Etc/UTC`, `concurrencyPolicy: Forbid`, `startingDeadlineSeconds: 3600`. Init `mysql:8.4.13.1` runs `mysqldump --single-transaction --no-tablespaces` as **`backup`** (`SELECT, SHOW VIEW, TRIGGER` only) → `gzip -6`; the app image uploads with boto3 and the node role (IMDSv2) to `s3://dv-aibol-amantai-8254-backups-633116844163/mysql/career_fair/YYYY/MM/DD/dv-aibol-amantai-8254-career_fair-<UTC>.sql.gz` with a SHA-256 checksum. Lifecycle 30 days on the bucket (evidence 39). PSA restricted, label `mysql-client` (NetworkPolicy).
+- Restore test `ops/restore.sh --verify latest`: temporary MySQL in pod `dv-aibol-amantai-8254-restore-test` (emptyDir, random root password made in the pod, no Service, NetworkPolicy without ingress, PSA restricted, reads production only as `app_ro`).
+- Local pre-test (Docker, network 10.42.0.0/16, throwaway passwords): dump as `backup` ok (2 rows, 863 B gzip); restore: 2 rows, `CHECKSUM TABLE` equal to production, delete → 0, restore again → 2, checksum identical; wrong row count → `RESULT: FAIL`, exit 1. Server dry run on the node: CronJob, NetworkPolicy and restore pod accepted under Pod Security `restricted`, nothing created.
+- Image risk: `mysql:8.4.13.1` 28 HIGH (accepted in ADR 0004) vs 183 in `mysql:8.4.6`; server upgrade planned separately.
+
+_TODO: terraform apply of the backup secret, cluster step, evidence 38 (backup run + S3 object) and 40 (restore test)._
 
 ## 8. Secret management
 **Store:** AWS Secrets Manager, 6 secrets `dv-aibol-amantai-8254/{mysql-root,mysql-admin,mysql-app-rw,mysql-app-ro}-password`, `app-secret-key`, `grafana-admin-password` (`terraform/secrets.tf`: `random_password`, 24/48 chars, values never in outputs; evidence `41-secrets-manager-list.txt`, names only).
@@ -310,7 +329,9 @@ _TODO: `54-iac-destroy-reapply.txt`._
 
 | [0003](docs/adr/0003-ecr-pull-secret-node-timer.md) | ECR pull secret refreshed by a systemd timer on the node (boot + every 6 h), not a CronJob: the two helper images would add 35 HIGH (aws-cli 14 + kubectl 21) and Secret-writing RBAC |
 
-_TODO: 0004 Loki + Alloy, 0005 how secrets reach pods, 0006 backup strategy._
+| [0004](docs/adr/0004-mysql-backup-strategy.md) | daily `mysqldump` 04:53 UTC as `backup` (read-only) → gzip → S3 (SHA-256, 30-day lifecycle); restore tested on a temporary MySQL; `mysql:8.4.13.1` (28 HIGH) accepted, server upgrade planned |
+
+_TODO: 0005 Loki + Alloy, 0006 how secrets reach pods._
 
 ## 15. Cost and teardown
 AWS Pricing Calculator (screenshot `55-docs-cost-estimate.png`), us-east-1, if everything ran 24/7: Amazon EC2 (t3.medium + EBS) **$34.37/month** + AWS Secrets Manager (6 secrets) **$2.40/month** = **$36.77/month** ($441.24 for 12 months). Real lab usage is far lower because the instance runs only during sessions (≈ $0.056/h up, ≈ $0.009/h stopped; see `COST_LOG.md`).

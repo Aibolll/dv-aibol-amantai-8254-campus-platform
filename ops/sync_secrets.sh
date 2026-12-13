@@ -6,8 +6,10 @@
 # (not argv, not files). Output: secret and key names with value LENGTHS only.
 #
 # Creates:
-#   dv-aibol-amantai-8254-mysql        root-password, admin-password, app-rw-password, app-ro-password
-#   dv-aibol-amantai-8254-app-secrets  db-password (= app_rw), secret-key
+#   dv-aibol-amantai-8254-mysql         root-password, admin-password, app-rw-password, app-ro-password,
+#                                       backup-password   (init Job only; the MySQL pod mounts root-password only)
+#   dv-aibol-amantai-8254-mysql-backup  backup-password   (backup CronJob: nothing else)
+#   dv-aibol-amantai-8254-app-secrets   db-password (= app_rw), secret-key
 #
 # Usage: ops/sync_secrets.sh [instance-id]    (namespace must exist: ops/k8s_apply.sh k8s/namespace.yaml)
 # Exit:  non-zero if a secret is missing/empty or kubectl fails.
@@ -34,6 +36,7 @@ k3s kubectl get ns "$NS" >/dev/null || { echo "ERROR: namespace $NS missing" >&2
 
 root=$(get mysql-root-password); admin=$(get mysql-admin-password)
 rw=$(get mysql-app-rw-password); ro=$(get mysql-app-ro-password); key=$(get app-secret-key)
+bk=$(get mysql-backup-password)
 
 # printf is a bash builtin: the value is not visible in the process list.
 k create secret generic "$P-mysql" \
@@ -41,6 +44,7 @@ k create secret generic "$P-mysql" \
   --from-file=admin-password=<(printf '%s' "$admin") \
   --from-file=app-rw-password=<(printf '%s' "$rw") \
   --from-file=app-ro-password=<(printf '%s' "$ro") \
+  --from-file=backup-password=<(printf '%s' "$bk") \
   --dry-run=client -o yaml | k label --local -f - app.kubernetes.io/part-of=$P managed-by=ops-sync-secrets -o yaml \
   | k apply -f -
 k create secret generic "$P-app-secrets" \
@@ -48,10 +52,14 @@ k create secret generic "$P-app-secrets" \
   --from-file=secret-key=<(printf '%s' "$key") \
   --dry-run=client -o yaml | k label --local -f - app.kubernetes.io/part-of=$P managed-by=ops-sync-secrets -o yaml \
   | k apply -f -
-unset root admin rw ro key
+k create secret generic "$P-mysql-backup" \
+  --from-file=backup-password=<(printf '%s' "$bk") \
+  --dry-run=client -o yaml | k label --local -f - app.kubernetes.io/part-of=$P managed-by=ops-sync-secrets -o yaml \
+  | k apply -f -
+unset root admin rw ro key bk
 
 echo "--- synced (value lengths only, values never printed) ---"
-for s in "$P-mysql" "$P-app-secrets"; do
+for s in "$P-mysql" "$P-mysql-backup" "$P-app-secrets"; do
   k get secret "$s" -o go-template='{{.metadata.name}}:{{range $k, $v := .data}} {{$k}}=***({{len (base64decode $v)}} chars){{end}}{{"\n"}}'
 done
 REMOTE

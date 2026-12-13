@@ -49,7 +49,7 @@ spec:
                 [[ $v =~ [0-9] ]]       || die "$name: no digit"
                 echo "policy ok: $name (length ${#v})"
               }
-              for k in root-password admin-password app-rw-password app-ro-password; do check "$k"; done
+              for k in root-password admin-password app-rw-password app-ro-password backup-password; do check "$k"; done
 
               # Client options through a pipe (/dev/fd), not a file and not argv.
               cnf() { printf '[client]\nhost=%s\nuser=%s\npassword="%s"\n' "$HOST" "$1" "$(cat "$S/$2")"; }
@@ -70,17 +70,17 @@ spec:
               fi
 
               # If MySQL itself rejects a password it prints ERROR 1819 (policy), not the value.
-              { printf "SET @admin_pw = CONVERT(UNHEX('%s') USING utf8mb4), @app_rw_pw = CONVERT(UNHEX('%s') USING utf8mb4), @app_ro_pw = CONVERT(UNHEX('%s') USING utf8mb4);\n" \
-                  "$(hex admin-password)" "$(hex app-rw-password)" "$(hex app-ro-password)"
+              { printf "SET @admin_pw = CONVERT(UNHEX('%s') USING utf8mb4), @app_rw_pw = CONVERT(UNHEX('%s') USING utf8mb4), @app_ro_pw = CONVERT(UNHEX('%s') USING utf8mb4), @backup_pw = CONVERT(UNHEX('%s') USING utf8mb4);\n" \
+                  "$(hex admin-password)" "$(hex app-rw-password)" "$(hex app-ro-password)" "$(hex backup-password)"
                 cat /sql/roles.mysql.sql; } | sql root root-password \
                 || die "roles.mysql.sql failed (see the MySQL error above; passwords are not printed)"
-              echo "roles applied: admin, app_rw, app_ro"
+              echo "roles applied: admin, app_rw, app_ro, backup"
 
               sql admin admin-password career_fair < /sql/schema.mysql.sql || die "schema.mysql.sql failed"
               echo "schema applied as admin"
 
               sql root root-password -e "SHOW VARIABLES LIKE 'validate_password.%'"
-              for u in admin app_rw app_ro; do sql root root-password -N -e "SHOW GRANTS FOR '$u'@'10.42.%'"; done
+              for u in admin app_rw app_ro backup; do sql root root-password -N -e "SHOW GRANTS FOR '$u'@'10.42.%'"; done
               echo "done"
           resources:
             requests:

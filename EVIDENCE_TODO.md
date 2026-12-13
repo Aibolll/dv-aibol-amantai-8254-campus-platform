@@ -64,7 +64,7 @@ Rules:
 | 50 | `50-logging-loki-retention.txt` | Loki retention config (7 days) | 11 | todo |
 | 51 | `51-ci-main-deploy-run.png` | merge to main → build → ECR push → deploy run | 12 | screenshot needed from student |
 | 52 | `52-ci-release-approval.png` | tag v* → prod Environment waiting for approval / approved | 12 | screenshot needed from student |
-| 53 | `53-ops-scripts-run.txt` | `ops/healthcheck.sh`, `ops/backup.sh`, usage + exit codes | 2 | todo |
+| 53 | `53-ops-scripts-run.txt` | `ops/healthcheck.sh` (OK/FAIL per check), `ops/backup.sh`, `ops/restore.sh` usage + refusal exit codes | 2 | todo |
 | 54 | `54-iac-destroy-reapply.txt` | `terraform destroy` then `apply` again (reproducibility) | 13 | todo |
 | 55 | `55-docs-cost-estimate.png` | AWS Pricing Calculator: EC2 $34.37 + Secrets Manager $2.40 = $36.77/month if running 24/7 | 15 | done |
 | 56 | `56-iac-terraform-destroy-final.txt` | final `terraform destroy` output | 15 | todo |
@@ -89,6 +89,7 @@ Rules:
 | 75 | `75-k8s-ecr-pull-secret-refresh.txt` | systemd timer on the node refreshes Secret `dv-aibol-amantai-8254-ecr` (boot + 6 h), token only as length | 6, 8 | done |
 | 76 | `76-db-test-row-cleanup.txt` | app pods connect as `app_rw` (processlist); test row "Evidence Corp" of 36 deleted as admin, before/after | 7 | done |
 | 77 | `77-k8s-app-browser.png` | browser: `http://<public IP>/info`, version 0.1.0, pod name | 6 | done |
+| 78 | `78-db-s3-backup-object.png` | S3 console → `dv-aibol-amantai-8254-backups-633116844163` → `mysql/career_fair/…` → backup object: size, Server-side encryption, Checksum SHA-256 | 7 | screenshot needed from student (after the backup run) |
 
 ## Screenshots the student must take (Claude cannot)
 
@@ -96,6 +97,7 @@ Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 7
 
 | # | File | When | Where / how |
 |---|---|---|---|
+| 78 | `78-db-s3-backup-object.png` | after `ops/backup.sh` (backup module, cluster step) | S3 → bucket `dv-aibol-amantai-8254-backups-633116844163` → `mysql/career_fair/<date>/` → click the `.sql.gz` object: Properties (size, encryption SSE-S3) and Checksums (SHA-256) |
 | 44 | `44-monitoring-prometheus-targets.png` | monitoring module | Prometheus → Status → Targets |
 | 45 | `45-monitoring-grafana-dashboard.png` | monitoring module | Grafana → dashboard Career Fair Booths |
 | 47 | `47-monitoring-alert-firing.png` | monitoring module | Prometheus/Grafana alerts, one Firing |
@@ -110,7 +112,7 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | # | Report § | What is missing | Blocked by |
 |---|---|---|---|
 | 1 | 1 Architecture | Mermaid diagram (public/private marked), components, request flow | k8s manifests |
-| 2 | 2 Linux operations | `ops/backup.sh`, `ops/restore.sh`, `ops/healthcheck.sh`, CronJob, user-data bootstrap, troubleshooting (evidence 53) | MySQL module |
+| 2 | 2 Linux operations | scripts + CronJob + troubleshooting written (PR backup files); evidence 53 after the cluster step | backup module, cluster step |
 | 3 | 3 Git workflow | ≥ 8 merged PRs (07), tags v0.1.0 / v0.2.0 / v1.0.0 + Releases + `CHANGELOG.md` (08), tag `final`, issues list (06) | more modules |
 | 4 | 4 Cloud and network | done (main RT tagged, intra-VPC rule removed 16:47 UTC, 22 re-captured); only screenshot 64 to re-take | student |
 | 5 | 5 Docker and registry | done (24, 25, 26, 69, 71, 72) | — |
