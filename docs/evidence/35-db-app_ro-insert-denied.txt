@@ -1,0 +1,13 @@
+ops/node_exec.sh: temporary client pod dv-aibol-amantai-8254-mysql-evidence (mysql:8.4.6, label mysql-client, passwords via /dev/fd, never printed) -> mysql -h dv-aibol-amantai-8254-mysql career_fair: as app_ro: SELECT (ok), INSERT and DELETE on booths (denied)
+2026-12-13 16:34:58 UTC
+
+-- app_ro: SELECT works
++--------+
+| booths |
++--------+
+|      0 |
++--------+
+-- app_ro: INSERT must fail
+ERROR 1142 (42000) at line 1: INSERT command denied to user 'app_ro'@'10.42.0.17' for table 'booths'
+-- app_ro: DELETE must fail
+ERROR 1142 (42000) at line 1: DELETE command denied to user 'app_ro'@'10.42.0.17' for table 'booths'

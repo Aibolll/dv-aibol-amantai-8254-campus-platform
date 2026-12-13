@@ -1,0 +1,21 @@
+ops/node_exec.sh: temporary client pod dv-aibol-amantai-8254-mysql-evidence (mysql:8.4.6, label mysql-client, passwords via /dev/fd, never printed) -> mysql -h dv-aibol-amantai-8254-mysql career_fair: as app_rw: INSERT (ok), DROP / CREATE / ALTER TABLE (denied)
+2026-12-13 16:34:58 UTC
+
+-- app_rw: INSERT works (DML allowed)
++----+---------------+--------------+
+| id | company       | booth_number |
++----+---------------+--------------+
+|  1 | Evidence Corp | E1           |
++----+---------------+--------------+
+-- app_rw: DROP TABLE must fail
+ERROR 1142 (42000) at line 1: DROP command denied to user 'app_rw'@'10.42.0.17' for table 'booths'
+-- app_rw: CREATE TABLE must fail
+ERROR 1142 (42000) at line 1: CREATE command denied to user 'app_rw'@'10.42.0.17' for table 'hack'
+-- app_rw: ALTER TABLE must fail
+ERROR 1142 (42000) at line 1: ALTER command denied to user 'app_rw'@'10.42.0.17' for table 'booths'
+-- table still there
++-----------------------+
+| Tables_in_career_fair |
++-----------------------+
+| booths                |
++-----------------------+
