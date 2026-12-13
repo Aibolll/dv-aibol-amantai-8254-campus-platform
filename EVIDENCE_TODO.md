@@ -33,7 +33,7 @@ Rules:
 | 19 | `19-iac-terraform-plan-clean.txt` | `terraform plan -detailed-exitcode` after apply: No changes, exit 0 | 13 | done |
 | 20 | `20-network-vpc-subnets-routes.txt` | VPC 10.148.0.0/16, public 10.148.1.0/24 / private 10.148.2.0/24 (no auto public IP), rt-public: local + 0.0.0.0/0→IGW, rt-private: local only, 0 NAT gateways | 4 | done (note: VPC main RT has no Name tag, see open TODO 4) |
 | 21 | `21-network-security-groups.txt` | SG rules: 80/443 from 0.0.0.0/0, all from 10.148.0.0/16, egress all; 0 rules for 3306/22/6443; default SG 0/0 rules | 4 | done |
-| 22 | `22-network-mysql-unreachable.txt` | from the laptop to node public IP: 3306, 6443, 22 → no answer (filtered), 80 → connected | 4 | done (re-capture after the MySQL StatefulSet is deployed) |
+| 22 | `22-network-mysql-unreachable.txt` | from the laptop to node public IP: 3306, 6443, 22 → no answer (filtered), 80 → connected | 4 | done (re-captured 16:37 UTC with MySQL running: + mysql client ERROR 2003, ClusterIP only, nothing on host 3306) |
 | 23 | `23-network-node-identity-no-keys.txt` | on node via SSM: sts = assumed-role/LabRole, LabInstanceProfile via IMDSv2, IMDSv1 → 401, no credential files, 0 AWS_* key vars | 4, 8 | done |
 | 24 | `24-docker-image-size-and-user.txt` | image 399 MB (was 487 MB with unused SDKs), `id` = uid=10001(app), User 10001:10001, /app read-only for the app user, only pymysql+boto3 SDKs | 5 | done |
 | 25 | `25-docker-history-clean.txt` | `docker history --no-trunc` + image env: no secrets (only build args APP_VERSION/GIT_SHA; GPG_KEY = public fingerprint from the python base image) | 5, 8 | done |
@@ -44,16 +44,16 @@ Rules:
 | 30 | `30-k8s-hpa-scaling.txt` | HPA 60 %: replicas before / under load / after | 6 | todo |
 | 31 | `31-k8s-rolling-update-zero-errors.txt` | load tool during rollout: 0 failed requests | 6 | todo |
 | 32 | `32-k8s-rollback.txt` | `kubectl rollout undo` / previous tag, `/info` version before/after | 6, 12 | todo |
-| 33 | `33-db-mysql-version.txt` | `SELECT VERSION()` | 7 | todo |
-| 34 | `34-db-roles-grants.txt` | `SHOW GRANTS` for admin, app_rw, app_ro | 7 | todo |
-| 35 | `35-db-app_ro-insert-denied.txt` | app_ro INSERT → ERROR 1142 | 7 | todo |
-| 36 | `36-db-app_rw-drop-denied.txt` | app_rw DROP TABLE → ERROR 1142 | 7 | todo |
-| 37 | `37-db-weak-password-rejected.txt` | validate_password (length 16, special 0) rejects a weak password | 7 | todo |
+| 33 | `33-db-mysql-version.txt` | `SELECT VERSION()` | 7 | done |
+| 34 | `34-db-roles-grants.txt` | `SHOW GRANTS` for admin, app_rw, app_ro | 7 | done |
+| 35 | `35-db-app_ro-insert-denied.txt` | app_ro INSERT → ERROR 1142 | 7 | done |
+| 36 | `36-db-app_rw-drop-denied.txt` | app_rw DROP TABLE → ERROR 1142 | 7 | done |
+| 37 | `37-db-weak-password-rejected.txt` | validate_password (length 16, special 0) rejects a weak password | 7 | done |
 | 38 | `38-db-backup-cronjob-s3.txt` | CronJob `53 4 * * *`, a job run, object in S3 | 7 | todo |
 | 39 | `39-db-s3-lifecycle.txt` | S3 lifecycle 30 days (current + noncurrent), versioning, AES256, public access block, ownership, TLS-only policy, tags | 7, 13 | done |
 | 40 | `40-db-restore-before-after.txt` | data deleted → restore from latest backup → data back | 7 | todo |
-| 41 | `41-secrets-manager-list.txt` | secret names in Secrets Manager (values never shown) | 8 | todo |
-| 42 | `42-secrets-k8s-synced.txt` | Kubernetes Secret created by sync (keys only, values masked) | 8 | todo |
+| 41 | `41-secrets-manager-list.txt` | secret names in Secrets Manager (values never shown) | 8 | done |
+| 42 | `42-secrets-k8s-synced.txt` | Kubernetes Secret created by sync (keys only, values masked) | 8 | done |
 | 43 | `43-secrets-rotation-demo.txt` | password rotated → reaches the app → `/readyz` still 200 | 8 | todo |
 | 44 | `44-monitoring-prometheus-targets.png` | Prometheus targets: app, node-exporter, mysqld-exporter UP | 10 | screenshot needed from student |
 | 45 | `45-monitoring-grafana-dashboard.png` | RED, pod restarts, node CPU/mem, DB health | 10 | screenshot needed from student |
@@ -109,11 +109,11 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | 1 | 1 Architecture | Mermaid diagram (public/private marked), components, request flow | k8s manifests |
 | 2 | 2 Linux operations | `ops/backup.sh`, `ops/restore.sh`, `ops/healthcheck.sh`, CronJob, user-data bootstrap, troubleshooting (evidence 53) | MySQL module |
 | 3 | 3 Git workflow | ≥ 8 merged PRs (07), tags v0.1.0 / v0.2.0 / v1.0.0 + Releases + `CHANGELOG.md` (08), tag `final`, issues list (06) | more modules |
-| 4 | 4 Cloud and network | re-capture 22 after MySQL is deployed; tag the VPC main route table (`aws_default_route_table`, needs apply approval) | MySQL module / student "yes" |
+| 4 | 4 Cloud and network | tag the VPC main route table (`aws_default_route_table`); narrow the intra-VPC SG rule (all from 10.148.0.0/16 also covers 3306 inside the VPC). Both need apply approval | student "yes" |
 | 5 | 5 Docker and registry | done (24, 25, 26, 69, 71, 72) | — |
 | 6 | 6 Orchestration | manifests written and validated (73); deploy + evidence 28–32 (27 done) | MySQL + secrets modules |
-| 7 | 7 Database | manifests + roles written and tested (74); deploy + evidence 33–37, backup 38, restore 40 | MySQL deploy / backup module |
-| 8 | 8 Secret management | whole section (evidence 41–43) | secrets module |
+| 7 | 7 Database | deployed, 33–37 done; backup CronJob 38, restore 40 | backup module |
+| 8 | 8 Secret management | 41–42 done (sync script); ECR pull-secret refresher, rotation demo 43 | secrets module |
 | 9 | 9 Security CI gates | re-capture 15 with `terraform/` + `k8s/` scanned | k8s manifests |
 | 10 | 10 Monitoring | whole section (evidence 44–47) | monitoring module |
 | 11 | 11 Logging | whole section (evidence 48–50) | logging module |

@@ -107,7 +107,7 @@ Console screenshots: `63-network-vpc-resource-map.png` (VPC resource map: 2 subn
 |---|---|---|
 | VPC, subnets, route tables | `10.148.0.0/16`; public `10.148.1.0/24` and private `10.148.2.0/24` (both without auto public IP); `rt-public` = local + `0.0.0.0/0 → igw`, `rt-private` = local only; **0 NAT gateways** | `20-network-vpc-subnets-routes.txt` |
 | Security group | ingress only 80, 443 (`0.0.0.0/0`) and all from `10.148.0.0/16`; **0 rules for 3306 / 22 / 6443**; default SG has 0 inbound / 0 outbound rules | `21-network-security-groups.txt` |
-| MySQL not reachable from the internet | TCP from the student laptop to the node public IP: **3306, 6443, 22 → no answer within 5 s (dropped by the SG)**; 80 → connected (Traefik) | `22-network-mysql-unreachable.txt` (re-captured after MySQL is deployed) |
+| MySQL not reachable from the internet | re-captured with MySQL running: TCP from the student laptop to the node public IP **3306, 6443, 22 → no answer within 5 s (dropped by the SG)**, 80 → connected (Traefik); `mysql` client → `ERROR 2003`; in the cluster MySQL is ClusterIP only, nothing listens on host :3306. Known gap: the intra-VPC rule (all from `10.148.0.0/16`) also covers 3306 inside the VPC; hardening planned (needs apply) | `22-network-mysql-unreachable.txt` (re-captured after MySQL is deployed) |
 | Node identity, no keys | on the node: `sts get-caller-identity` = `assumed-role/LabRole/i-…`, `LabInstanceProfile` via IMDSv2, **IMDSv1 → HTTP 401**, no `~/.aws/credentials` / `config` for root or ubuntu, 0 `AWS_*` key variables | `23-network-node-identity-no-keys.txt` |
 
 Remote commands run through **SSM Run Command** (`ops/node_exec.sh`): no SSH key, no port 22, no session-manager-plugin needed.
@@ -185,10 +185,27 @@ _TODO: deploy, evidence 28–32 (resources, URL, HPA scaling, rolling update wit
 
 Pre-deploy test (local Docker, network 10.42.0.0/16, throwaway passwords): policy pre-check ok, Job idempotent on re-run, weak password → Job fails with `ERROR: app-ro-password: shorter than 16 characters` (value not printed), MySQL itself → `ERROR 1819`, app_ro INSERT → `ERROR 1142`, app_rw DROP → `ERROR 1142`, app image 0.1.0 as app_rw → `/readyz` ready. Cluster dry-run: evidence `74-db-mysql-manifests-dry-run.txt`.
 
-_TODO: deploy on k3s, evidence 33–37 (version, grants, denied INSERT/DROP, rejected weak password), backup CronJob `53 4 * * *` (38) and restore (40), re-capture 22._
+**Deployed on k3s** (16:25 UTC): `dv-aibol-amantai-8254-mysql-0` Running, PVC `Bound` (5 Gi, local-path), init Job `Completed`. First Job run failed with `Permission denied` on the Secret files (no `fsGroup` in the Job; the password was not printed); fixed in PR #23 (issue #22) with `fsGroup: 999`, PVC untouched.
+
+| Proof | Result | Evidence |
+|---|---|---|
+| Version | `8.4.6`, MySQL Community Server - GPL, image `mysql:8.4.6` | `33-db-mysql-version.txt` |
+| Accounts and grants | admin / app_rw / app_ro @ `10.42.%`, grants exactly as in the table above; root only `localhost` + `10.42.%` | `34-db-roles-grants.txt` |
+| app_ro cannot write | SELECT ok; INSERT and DELETE → `ERROR 1142 … command denied` | `35-db-app_ro-insert-denied.txt` |
+| app_rw cannot change the schema | INSERT ok; DROP / CREATE / ALTER TABLE → `ERROR 1142`; table still exists | `36-db-app_rw-drop-denied.txt` |
+| Password policy | variables 16 / 1 / 1 / 0, MEDIUM; `Booth2026`, `careerfairbooths2026`, `CareerFairBoothsAB` → `ERROR 1819`; `CareerFairBooths2026` (no symbol) accepted, demo user dropped | `37-db-weak-password-rejected.txt` |
+| Not reachable from the internet | laptop → public IP:3306 no answer, `mysql` client `ERROR 2003`; Services ClusterIP only, no NodePort/hostPort, nothing on host :3306 | `22-network-mysql-unreachable.txt` |
+
+Evidence queries ran from a temporary client pod (`mysql-client` label, passwords via `/dev/fd`), deleted afterwards.
+
+_TODO: backup CronJob `53 4 * * *` to S3 (38), tested restore (40)._
 
 ## 8. Secret management
-_TODO_
+**Store:** AWS Secrets Manager, 6 secrets `dv-aibol-amantai-8254/{mysql-root,mysql-admin,mysql-app-rw,mysql-app-ro}-password`, `app-secret-key`, `grafana-admin-password` (`terraform/secrets.tf`: `random_password`, 24/48 chars, values never in outputs; evidence `41-secrets-manager-list.txt`, names only).
+
+**Delivery (sync script, no manual copying):** `ops/sync_secrets.sh` runs on the node through SSM; the node reads Secrets Manager with its instance profile (no keys on disk), keeps values in shell variables and hands them to `kubectl create secret … --dry-run=client -o yaml | kubectl apply` through `/dev/fd` pipes (not argv, not files). Result: `dv-aibol-amantai-8254-mysql` (4 keys) and `dv-aibol-amantai-8254-app-secrets` (2 keys), labelled `managed-by=ops-sync-secrets`; output shows lengths only (`42-secrets-k8s-synced.txt`). Pods read them as files (`*_FILE`); the MySQL pod mounts only `root-password`. `ops/k8s_apply.sh` refuses to apply any `kind: Secret` from git.
+
+_TODO: ECR pull-secret refresher, rotation demo (43), ESO vs sync script decision in ADR 0003._
 
 ## 9. Security CI gates
 
