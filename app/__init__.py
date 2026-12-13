@@ -1,1 +1,1 @@
-"""campus-app: a small, production-shaped web service for the final project."""
+"""Career Fair Booths: companies and their booths at a career fair (variant dv-aibol-amantai-8254)."""

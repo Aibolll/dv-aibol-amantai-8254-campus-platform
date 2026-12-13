@@ -33,31 +33,42 @@ def test_home_and_info_show_owner(client):
     assert info["db_engine"] == "sqlite"
 
 
-def test_items_crud(client):
-    r = client.post("/api/items", json={"title": "Lab 1", "description": "docker"})
+def test_booths_crud(client):
+    r = client.post("/api/booths", json={"company": "Kaspi.kz", "booth_number": "A-12", "description": "backend"})
     assert r.status_code == 201
-    item_id = r.json()["id"]
-    assert client.get(f"/api/items/{item_id}").json()["title"] == "Lab 1"
-    r = client.put(f"/api/items/{item_id}", json={"title": "Lab 1 v2"})
-    assert r.json()["title"] == "Lab 1 v2"
-    assert len(client.get("/api/items").json()) == 1
-    assert client.delete(f"/api/items/{item_id}").status_code == 204
-    assert client.get(f"/api/items/{item_id}").status_code == 404
+    booth_id = r.json()["id"]
+    got = client.get(f"/api/booths/{booth_id}").json()
+    assert got["company"] == "Kaspi.kz"
+    assert got["booth_number"] == "A-12"
+    r = client.put(f"/api/booths/{booth_id}", json={"company": "Kaspi.kz", "booth_number": "B-03"})
+    assert r.json()["booth_number"] == "B-03"
+    assert len(client.get("/api/booths").json()) == 1
+    assert client.delete(f"/api/booths/{booth_id}").status_code == 204
+    assert client.get(f"/api/booths/{booth_id}").status_code == 404
+
+
+def test_booth_requires_company(client):
+    assert client.post("/api/booths", json={"booth_number": "C-1"}).status_code == 422
 
 
 def test_attachment_roundtrip(client):
-    item_id = client.post("/api/items", json={"title": "with file"}).json()["id"]
-    r = client.post(f"/api/items/{item_id}/attachment", files={"file": ("a.txt", b"hello", "text/plain")})
+    booth_id = client.post("/api/booths", json={"company": "with brochure"}).json()["id"]
+    r = client.post(f"/api/booths/{booth_id}/attachment", files={"file": ("a.txt", b"hello", "text/plain")})
     assert r.json()["attachment_name"] == "a.txt"
-    assert client.get(f"/api/items/{item_id}/attachment").content == b"hello"
+    assert client.get(f"/api/booths/{booth_id}/attachment").content == b"hello"
 
 
 def test_metrics(client):
-    client.post("/api/items", json={"title": "m"})
+    client.post("/api/booths", json={"company": "m"})
     body = client.get("/metrics").text
     assert "http_requests_total" in body
-    assert "items_total 1.0" in body
+    assert "booths_total 1.0" in body
     assert "db_up 1.0" in body
+
+
+def test_default_app_name_is_theme(client):
+    assert "Career Fair Booths" in client.get("/").text
+    assert client.get("/info").json()["app"] == "Career Fair Booths"
 
 
 def test_password_checker(client):
