@@ -3,6 +3,7 @@
 #   22       from var.ssh_allowed_cidr only (/32), rule absent when null -> SSM Session Manager
 #   3306     NEVER (MySQL is ClusterIP inside k3s)
 #   6443     NEVER public (kubectl runs on the node via SSM, or through an SSM port-forward)
+#   VPC      no intra-VPC rule (single node)
 #   egress   all: OS/k3s packages, ECR image pulls, S3 backups, Secrets Manager, SSM (no NAT/VPC endpoints)
 
 resource "aws_security_group" "k3s_node" {
@@ -44,13 +45,10 @@ resource "aws_vpc_security_group_ingress_rule" "ssh" {
   tags              = { Name = "${var.prefix}-sg-rule-ssh" }
 }
 
-resource "aws_vpc_security_group_ingress_rule" "intra_vpc" {
-  security_group_id = aws_security_group.k3s_node.id
-  description       = "Node-to-node traffic inside the VPC (future second k3s node)"
-  ip_protocol       = "-1"
-  cidr_ipv4         = var.vpc_cidr
-  tags              = { Name = "${var.prefix}-sg-rule-intra-vpc" }
-}
+# No intra-VPC ingress rule: single k3s node, pod-to-pod traffic stays on the node.
+# (A rule "all from 10.148.0.0/16" would also open 3306 inside the VPC.)
+# A second node would need only the k3s ports between nodes: 6443/tcp, 10250/tcp, 8472/udp
+# (flannel VXLAN), source = this security group, never a CIDR and never 3306.
 
 resource "aws_vpc_security_group_egress_rule" "all" {
   security_group_id = aws_security_group.k3s_node.id
