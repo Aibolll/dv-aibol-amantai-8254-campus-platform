@@ -43,7 +43,11 @@ _TODO: ops/backup.sh, ops/restore.sh, ops/healthcheck.sh, CronJob, user-data boo
 |---|---|---|---|
 | [#1](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/1) apply Career fair booths theme | `feat/career-fair-booths-theme` | [#2](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/2) `feat: career fair booths theme` | merged (squash, `d375da7`), check `test` green (screenshot `57-git-pr2-merged-ci-green.png`) |
 | [#3](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/3) security gates | `ci/security-gates` | [#4](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/4) `ci: security gates (…)` | merged (squash, `b466085`), all 6 checks green |
-| [#5](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/5) passphrases without digits | `feat/passphrase-no-digit` | [#6](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/6) `feat: accept passphrases without digits` | **blocked** by gate `password-policy`, then fixed in the same PR (see §9) |
+| [#5](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/5) passphrases without digits | `feat/passphrase-no-digit` | [#6](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/6) `feat: accept passphrases without digits` | **blocked** by gate `password-policy`, then fixed in the same PR (see §9); merged (squash, `b4a2482`) |
+| — (evidence-only change) | `docs/evidence-11-12` | [#7](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/7) `docs: evidence 11, 12, 61 screenshots` | merged (squash, `da15a79`), all 6 checks green |
+| [#8](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/8) terraform infra | `feat/terraform-infra` | [#9](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/9) `feat(terraform): VPC, SG, k3s EC2, ECR, S3 backups, secrets` | merged (squash, `711826c`), all 6 checks green |
+
+Progress: **5 of ≥ 8** merged PRs (2, 4, 6, 7, 9); issues #1, #3, #5, #8 closed by their PRs.
 
 **Branch protection on `main`** (set via GitHub API, evidence `04-git-branch-protection.txt`, screenshot `05-git-branch-protection.png`):
 

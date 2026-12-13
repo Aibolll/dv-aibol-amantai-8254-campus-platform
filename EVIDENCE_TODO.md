@@ -74,6 +74,31 @@ Rules:
 | 60 | `60-ci-pr6-gate-fixed.txt` | PR #6 after fix: all checks pass, `mergeStateStatus: CLEAN` | 9 | done |
 | 61 | `61-ci-pr4-actions-runs-green.png` | Actions list: PR #4 (security gates) runs green, history of green runs | 9, 12 | done |
 | 62 | `62-secrets-gitleaks-pre-terraform.txt` | gitleaks before the Terraform PR: full history (16 commits) + staged index, no leaks | 8, 9 | done |
+| 63 | `63-network-vpc-resource-map.png` | AWS console VPC → `dv-aibol-amantai-8254-vpc` → Resource map: 2 subnets, 2 route tables, IGW | 4 | screenshot needed from student (after apply) |
+| 64 | `64-network-sg-inbound-rules.png` | EC2 → Security Groups → `dv-aibol-amantai-8254-sg-k3s-node` → Inbound rules: only 80, 443 (+ VPC CIDR), no 3306 | 4 | screenshot needed from student (after apply) |
+| 65 | `65-network-ec2-instance-role.png` | EC2 → `dv-aibol-amantai-8254-k3s-server` → Details/Security: IAM role LabRole, IMDSv2 Required, private + public IP | 4, 8 | screenshot needed from student (after apply) |
+| 66 | `66-db-s3-lifecycle-rule.png` | S3 → `dv-aibol-amantai-8254-backups-…` → Management: lifecycle rule 30 days; Properties: versioning on, encryption | 7 | screenshot needed from student (after apply) |
+| 67 | `67-secrets-manager-names.png` | Secrets Manager list: 6 `dv-aibol-amantai-8254/*` names. **Do NOT click "Retrieve secret value"** | 8 | screenshot needed from student (after apply) |
+
+## Screenshots the student must take (Claude cannot)
+
+| # | File | When | Where / how |
+|---|---|---|---|
+| 10 | `10-ci-pr-checks-green.png` | **now** | https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/9 → scroll to the checks box (6 green, "Merged") |
+| 63 | `63-network-vpc-resource-map.png` | after `terraform apply` | see table above |
+| 64 | `64-network-sg-inbound-rules.png` | after `terraform apply` | see table above |
+| 65 | `65-network-ec2-instance-role.png` | after `terraform apply` | see table above |
+| 66 | `66-db-s3-lifecycle-rule.png` | after `terraform apply` | see table above |
+| 67 | `67-secrets-manager-names.png` | after `terraform apply` | names only, never the values |
+| 44 | `44-monitoring-prometheus-targets.png` | monitoring module | Prometheus → Status → Targets |
+| 45 | `45-monitoring-grafana-dashboard.png` | monitoring module | Grafana → dashboard Career Fair Booths |
+| 47 | `47-monitoring-alert-firing.png` | monitoring module | Prometheus/Grafana alerts, one Firing |
+| 49 | `49-logging-request-id-grafana.png` | logging module | Grafana → Explore → Loki, request_id query |
+| 51 | `51-ci-main-deploy-run.png` | CD module | Actions → run on main: build → ECR push → deploy |
+| 52 | `52-ci-release-approval.png` | release (tag v*) | Actions → run waiting for "prod" approval / approved |
+| 55 | `55-docs-cost-estimate.png` | any time | AWS Pricing Calculator estimate (t3.medium, 50 GB gp3, 1 IPv4, 6 secrets) |
+
+Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel visible. Save into `docs/evidence/` with exactly this name.
 
 ## Open TODOs in REPORT.md (numbered; tick when the section is filled)
 
