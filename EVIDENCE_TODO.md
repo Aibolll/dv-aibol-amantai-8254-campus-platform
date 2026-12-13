@@ -35,9 +35,9 @@ Rules:
 | 21 | `21-network-security-groups.txt` | SG rules: 80/443 from 0.0.0.0/0, all from 10.148.0.0/16, egress all; 0 rules for 3306/22/6443; default SG 0/0 rules | 4 | done |
 | 22 | `22-network-mysql-unreachable.txt` | from the laptop to node public IP: 3306, 6443, 22 → no answer (filtered), 80 → connected | 4 | done (re-capture after the MySQL StatefulSet is deployed) |
 | 23 | `23-network-node-identity-no-keys.txt` | on node via SSM: sts = assumed-role/LabRole, LabInstanceProfile via IMDSv2, IMDSv1 → 401, no credential files, 0 AWS_* key vars | 4, 8 | done |
-| 24 | `24-docker-image-size-and-user.txt` | image size, `id` inside container = non-root | 5 | todo |
-| 25 | `25-docker-history-clean.txt` | `docker history --no-trunc`: no secrets | 5, 8 | todo |
-| 26 | `26-docker-ecr-image-tags.txt` | ECR images tagged with git SHA + semver, no `latest` deployed | 5 | todo |
+| 24 | `24-docker-image-size-and-user.txt` | image 399 MB (was 487 MB with unused SDKs), `id` = uid=10001(app), User 10001:10001, /app read-only for the app user, only pymysql+boto3 SDKs | 5 | done |
+| 25 | `25-docker-history-clean.txt` | `docker history --no-trunc` + image env: no secrets (only build args APP_VERSION/GIT_SHA; GPG_KEY = public fingerprint from the python base image) | 5, 8 | done |
+| 26 | `26-docker-ecr-image-tags.txt` | ECR: tags `123c5cb7ada9` + `0.1.0` on the same digest, 0 images tagged `latest`, IMMUTABLE, scan on push COMPLETE (5 HIGH unfixed in Debian) | 5 | done |
 | 27 | `27-k8s-nodes-wide.txt` | k3s v1.36.7+k3s1 enabled/active, node Ready (10.148.1.223), system pods Running, bootstrap 13:19:47→13:20:57 UTC, data volume /mnt/k3s-data, secrets-encryption | 2, 6 | done |
 | 28 | `28-k8s-all-resources.txt` | `kubectl get all,ing,hpa,pvc,cm,secret -n dv-aibol-amantai-8254` | 6 | todo |
 | 29 | `29-k8s-ingress-curl.txt` | app reachable via public URL: `/healthz`, `/readyz`, `/info` | 6 | todo |
@@ -82,10 +82,12 @@ Rules:
 | 68 | `68-iac-terraform-apply-s3-fix.txt` | `terraform apply` after the S3 fix: `terraform_data` takes over the existing bucket (nothing deleted) + 6 bucket settings, 7 added / 0 destroyed, outputs | 13 | done |
 | 69 | `69-docker-ecr-repo.png` | ECR `dv-aibol-amantai-8254-app`: Tag immutability Immutable, Scan on push, encryption AES-256, lifecycle policy 1 rule | 5 | done |
 | 70 | `70-db-s3-versioning.png` | S3 bucket Properties: Bucket Versioning Enabled, region us-east-1 | 7 | done |
+| 71 | `71-docker-trivy-image-0.1.0.txt` | local Trivy 0.77.0 scan of the pushed image `123c5cb7ada9` (= 0.1.0), HIGH/CRITICAL `--ignore-unfixed` → 0, exit 0 | 5, 9 | done |
+| 72 | `72-docker-ecr-images.png` | ECR console → repository `dv-aibol-amantai-8254-app` → Images: tags `0.1.0` and `123c5cb7ada9`, no `latest`, scan status | 5 | done |
 
 ## Screenshots the student must take (Claude cannot)
 
-Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70.
+Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72.
 
 | # | File | When | Where / how |
 |---|---|---|---|
@@ -106,7 +108,7 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | 2 | 2 Linux operations | `ops/backup.sh`, `ops/restore.sh`, `ops/healthcheck.sh`, CronJob, user-data bootstrap, troubleshooting (evidence 53) | MySQL module |
 | 3 | 3 Git workflow | ≥ 8 merged PRs (07), tags v0.1.0 / v0.2.0 / v1.0.0 + Releases + `CHANGELOG.md` (08), tag `final`, issues list (06) | more modules |
 | 4 | 4 Cloud and network | re-capture 22 after MySQL is deployed; tag the VPC main route table (`aws_default_route_table`, needs apply approval) | MySQL module / student "yes" |
-| 5 | 5 Docker and registry | image size + `id` (24), `docker history` (25), ECR tags SHA + semver (26) | ECR push (AWS keys) |
+| 5 | 5 Docker and registry | done (24, 25, 26, 69, 71, 72) | — |
 | 6 | 6 Orchestration | evidence 28–32 (27 done) | k8s manifests |
 | 7 | 7 Database | whole section (evidence 33–40) | MySQL module |
 | 8 | 8 Secret management | whole section (evidence 41–43) | secrets module |

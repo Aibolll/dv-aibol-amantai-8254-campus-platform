@@ -1,0 +1,12 @@
+$ docker image ls 633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app --format 'table {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}'; docker image inspect 633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:123c5cb7ada9 --format 'User={{.Config.User}} version={{index .Config.Labels "org.opencontainers.image.version"}} revision={{index .Config.Labels "org.opencontainers.image.revision"}} layers={{len .RootFS.Layers}}'; docker run --rm --entrypoint id 633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:123c5cb7ada9; docker run --rm --entrypoint sh 633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:123c5cb7ada9 -c 'touch /app/x 2>&1; ls -ld /app/data'; docker run --rm -i --entrypoint python 633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:123c5cb7ada9 - < /tmp/mods.py; echo 'before (CI run of PR #4, all SDKs): 487MB; now: see SIZE above'
+2026-12-13 15:22:43 UTC
+REPOSITORY:TAG                                                                        IMAGE ID       SIZE
+633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.0          2bde7532ee41   399MB
+633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:123c5cb7ada9   2bde7532ee41   399MB
+User=10001:10001 version=0.1.0 revision=123c5cb7ada9 layers=10
+uid=10001(app) gid=10001(app) groups=10001(app)
+touch: cannot touch '/app/x': Permission denied
+drwxr-xr-x 3 app app 4096 Dec 13 15:20 /app/data
+{'pymysql': True, 'boto3': True, 'psycopg': False, 'clickhouse_connect': False, 'google.cloud.storage': False}
+before (CI run of PR #4, all SDKs): 487MB; now: see SIZE above
+[exit code: 0]
