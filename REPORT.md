@@ -135,7 +135,7 @@ Known gap: the VPC **main** route table (created automatically by AWS, not assoc
 Push: `aws ecr get-login-password | docker login --password-stdin` (student's short-lived lab credentials; the token is never printed), then `docker push` of both tags. In CI (module 7) the same steps run on merge to `main`.
 
 ## 6. Orchestration (k3s)
-**Cluster:** one k3s server on EC2 (`dv-aibol-amantai-8254-k3s-server`, t3.medium, private IP 10.148.1.223), k3s `v1.36.7+k3s1`, containerd 2.3.7, Ubuntu 24.04.5; status **Ready**; system pods (CoreDNS, Traefik, local-path-provisioner, metrics-server) Running. `default-local-storage-path` = `/mnt/k3s-data/local-path` (separate EBS volume), `secrets-encryption: true`. Memory after boot: 3.8 GiB total, ~2.6 GiB available. Evidence `27-k8s-nodes-wide.txt`.
+**Cluster:** one k3s server on EC2 (`dv-aibol-amantai-8254-k3s-server`, t3.medium, private IP 10.148.1.223), k3s `v1.36.7+k3s1`, containerd 2.3.7, Ubuntu 24.04.5; status **Ready**; system pods (CoreDNS, Traefik, local-path-provisioner, metrics-server) Running. `default-local-storage-path` = `/mnt/k3s-data/local-path` (separate 20 GB gp3 EBS data volume `dv-aibol-amantai-8254-ebs-k3s-data`, root is a 30 GB gp3 volume), `secrets-encryption: true`. Memory after boot: 3.8 GiB total, ~2.6 GiB available. Evidence `27-k8s-nodes-wide.txt`.
 
 **App manifests** (`k8s/`, plain YAML + Kustomize, `kubectl apply -k k8s/`). Written and validated, **not deployed yet**:
 
@@ -158,7 +158,34 @@ Prerequisites before the deploy: MySQL StatefulSet + Service `dv-aibol-amantai-8
 _TODO: deploy, evidence 28–32 (resources, URL, HPA scaling, rolling update with zero errors, rollback)._
 
 ## 7. Database (MySQL)
-_TODO_
+**Engine:** self-hosted MySQL **8.4.6** (LTS, official image `mysql:8.4.6`) as a StatefulSet in k3s. No RDS/Aurora.
+
+| File | What it does |
+|---|---|
+| `k8s/mysql/statefulset.yaml` | StatefulSet `dv-aibol-amantai-8254-mysql`, 1 replica; PVC `dv-aibol-amantai-8254-mysql-data-…` 5 Gi on `local-path` = `/mnt/k3s-data`: a separate 20 GB gp3 EBS data volume `dv-aibol-amantai-8254-ebs-k3s-data` (`/dev/nvme1n1`), not the 30 GB root volume (`nvme0n1`), `persistentVolumeClaimRetentionPolicy: Retain`; uid 999 non-root, read-only root FS, drop ALL caps, seccomp; requests 100m/384Mi, limits 1 CPU/768Mi; probes `mysqladmin ping` (no password needed); only the root password is mounted |
+| `k8s/mysql/service.yaml` | Service `dv-aibol-amantai-8254-mysql` **ClusterIP** 3306 + headless Service for the StatefulSet. No NodePort/LoadBalancer; 3306 is in no security group |
+| `k8s/mysql/networkpolicy.yaml` | only pods labelled `dv-aibol-amantai-8254/mysql-client: "true"` (app, init Job, later backup/exporter) may reach 3306 |
+| `k8s/mysql/configmap.yaml` | `my.cnf`: `skip-name-resolve`, utf8mb4, buffer pool 256M, max 60 connections, performance_schema off (memory), general log off |
+| `k8s/mysql/init-job.yaml` | idempotent Job: checks every password against the variant policy (fails with the key name and the rule, never the value), installs `component_validate_password`, runs `sql/roles.mysql.sql` as root and `sql/schema.mysql.sql` as admin, prints the policy variables and grants |
+| `sql/roles.mysql.sql` | password policy (`SET PERSIST`) + accounts + grants, see below |
+| `sql/schema.mysql.sql` | table `booths` (= `app/db.py`), created by `admin`; the app's `create_all()` then issues no DDL |
+| `ops/sync_secrets.sh` | on the node (SSM, instance role): Secrets Manager → Secrets `dv-aibol-amantai-8254-mysql` and `dv-aibol-amantai-8254-app-secrets`; values only in shell variables and `/dev/fd` pipes, output shows lengths only |
+| `ops/k8s_apply.sh` | renders `k8s/<dir>` + ConfigMap from `sql/`, refuses to apply any Secret from git, applies on the node via SSM; `--dry-run` creates nothing |
+
+**Password policy** (variant: min 16, symbol NOT required): `validate_password.policy=MEDIUM`, `length=16`, `mixed_case_count=1`, `number_count=1`, `special_char_count=0`, `check_user_name=ON`. The same rule is in `/api/admin/check-password`, the CI job `password-policy` and the init Job's pre-check. Generated passwords (`terraform/secrets.tf`): 24 chars, `special=false`, `min_upper/min_lower/min_numeric = 2`, so they pass.
+
+**Accounts** (host `10.42.%` = k3s pod network only; privileges only on `career_fair.*`, no GRANT OPTION):
+
+| Account | Privileges | Used by |
+|---|---|---|
+| `root` | all; host `localhost` + `10.42.%` | init Job only |
+| `admin` | SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES, CREATE VIEW, SHOW VIEW | schema/migrations |
+| `app_rw` | SELECT, INSERT, UPDATE, DELETE (DML only) | the app (`DB_URL` in the ConfigMap) |
+| `app_ro` | SELECT | Grafana / reporting |
+
+Pre-deploy test (local Docker, network 10.42.0.0/16, throwaway passwords): policy pre-check ok, Job idempotent on re-run, weak password → Job fails with `ERROR: app-ro-password: shorter than 16 characters` (value not printed), MySQL itself → `ERROR 1819`, app_ro INSERT → `ERROR 1142`, app_rw DROP → `ERROR 1142`, app image 0.1.0 as app_rw → `/readyz` ready. Cluster dry-run: evidence `74-db-mysql-manifests-dry-run.txt`.
+
+_TODO: deploy on k3s, evidence 33–37 (version, grants, denied INSERT/DROP, rejected weak password), backup CronJob `53 4 * * *` (38) and restore (40), re-capture 22._
 
 ## 8. Secret management
 _TODO_

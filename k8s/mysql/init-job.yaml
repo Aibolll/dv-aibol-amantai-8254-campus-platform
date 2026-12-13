@@ -1,0 +1,117 @@
+# One-shot, idempotent Job: installs validate_password, applies sql/roles.mysql.sql as root,
+# then sql/schema.mysql.sql as admin. Re-run (ops/k8s_apply.sh recreates it) after a password
+# rotation in Secrets Manager to sync the accounts.
+# Passwords: read from the mounted Secret, checked against the variant policy here, sent to MySQL
+# only on stdin / through a /dev/fd pipe. Never in arguments, files on disk or logs.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: dv-aibol-amantai-8254-mysql-init
+  labels:
+    app.kubernetes.io/name: dv-aibol-amantai-8254-mysql-init
+spec:
+  backoffLimit: 4
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dv-aibol-amantai-8254-mysql-init
+        dv-aibol-amantai-8254/mysql-client: "true"
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: init
+          image: mysql:8.4.6          # same image, used only for the mysql client
+          imagePullPolicy: IfNotPresent
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              S=/run/secrets/mysql
+              HOST=dv-aibol-amantai-8254-mysql
+              die() { echo "ERROR: $*" >&2; exit 1; }
+
+              # Variant policy: length >= 16, >= 1 upper, >= 1 lower, >= 1 digit, symbol NOT required.
+              # Only the key name and the failed rule are printed, never the value.
+              check() {
+                local name=$1 v; v=$(cat "$S/$name") || die "$name: missing in Secret"
+                [ "$(wc -c < "$S/$name")" -eq ${#v} ] || die "$name: trailing newline in Secret (re-run ops/sync_secrets.sh)"
+                [ ${#v} -ge 16 ]        || die "$name: shorter than 16 characters"
+                [[ $v =~ [A-Z] ]]       || die "$name: no upper-case letter"
+                [[ $v =~ [a-z] ]]       || die "$name: no lower-case letter"
+                [[ $v =~ [0-9] ]]       || die "$name: no digit"
+                echo "policy ok: $name (length ${#v})"
+              }
+              for k in root-password admin-password app-rw-password app-ro-password; do check "$k"; done
+
+              # Client options through a pipe (/dev/fd), not a file and not argv.
+              cnf() { printf '[client]\nhost=%s\nuser=%s\npassword="%s"\n' "$HOST" "$1" "$(cat "$S/$2")"; }
+              hex() { od -An -v -tx1 "$S/$1" | tr -d ' \n'; }
+              sql() { local u=$1 p=$2; shift 2; mysql --defaults-extra-file=<(cnf "$u" "$p") --batch "$@"; }
+
+              echo "waiting for $HOST:3306 ..."
+              for i in $(seq 1 60); do
+                sql root root-password -e 'SELECT 1' >/dev/null 2>&1 && break
+                [ "$i" -eq 60 ] && die "MySQL not reachable as root after 5 minutes"
+                sleep 5
+              done
+              sql root root-password -N -e 'SELECT CONCAT("mysql ", VERSION())'
+
+              if [ "$(sql root root-password -N -e "SELECT COUNT(*) FROM mysql.component WHERE component_urn='file://component_validate_password'")" = 0 ]; then
+                sql root root-password -e "INSTALL COMPONENT 'file://component_validate_password'"
+                echo "validate_password component installed"
+              fi
+
+              # If MySQL itself rejects a password it prints ERROR 1819 (policy), not the value.
+              { printf "SET @admin_pw = CONVERT(UNHEX('%s') USING utf8mb4), @app_rw_pw = CONVERT(UNHEX('%s') USING utf8mb4), @app_ro_pw = CONVERT(UNHEX('%s') USING utf8mb4);\n" \
+                  "$(hex admin-password)" "$(hex app-rw-password)" "$(hex app-ro-password)"
+                cat /sql/roles.mysql.sql; } | sql root root-password \
+                || die "roles.mysql.sql failed (see the MySQL error above; passwords are not printed)"
+              echo "roles applied: admin, app_rw, app_ro"
+
+              sql admin admin-password career_fair < /sql/schema.mysql.sql || die "schema.mysql.sql failed"
+              echo "schema applied as admin"
+
+              sql root root-password -e "SHOW VARIABLES LIKE 'validate_password.%'"
+              for u in admin app_rw app_ro; do sql root root-password -N -e "SHOW GRANTS FOR '$u'@'10.42.%'"; done
+              echo "done"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: passwords
+              mountPath: /run/secrets/mysql
+              readOnly: true
+            - name: sql
+              mountPath: /sql
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: passwords
+          secret:
+            secretName: dv-aibol-amantai-8254-mysql
+            defaultMode: 0440
+        # Created by ops/k8s_apply.sh from sql/roles.mysql.sql and sql/schema.mysql.sql.
+        - name: sql
+          configMap:
+            name: dv-aibol-amantai-8254-mysql-sql
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi

@@ -1,0 +1,33 @@
+# Port 3306 exists only inside the cluster:
+# - ClusterIP Service: stable name dv-aibol-amantai-8254-mysql for the app, backup and exporter;
+# - headless Service: required by the StatefulSet for the pod DNS name (…-mysql-0).
+# Neither is NodePort/LoadBalancer, and no security group opens 3306.
+apiVersion: v1
+kind: Service
+metadata:
+  name: dv-aibol-amantai-8254-mysql
+  labels:
+    app.kubernetes.io/name: dv-aibol-amantai-8254-mysql
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: dv-aibol-amantai-8254-mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dv-aibol-amantai-8254-mysql-headless
+  labels:
+    app.kubernetes.io/name: dv-aibol-amantai-8254-mysql
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: dv-aibol-amantai-8254-mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql
