@@ -19,9 +19,9 @@ Evidence files are in `docs/evidence/` (flat folder, `NN-<section>-<description>
 | db_engine | mysql | `compose.yaml` (mysql:8.4.6), `.env.example` (DB_URL), `k8s/mysql/statefulset.yaml` (self-hosted MySQL 8.4.6 + PVC), `sql/roles.mysql.sql` |
 | clickhouse_required | no | ClickHouse removed from `compose.yaml` |
 | cluster | k3s-1-node | `terraform/compute.tf` (one `aws_instance`), `terraform/user_data.sh.tftpl` (k3s server), `docs/adr/0001-single-node-k3s-on-ec2.md` |
-| logging_stack | loki-alloy | _TODO_ |
+| logging_stack | loki-alloy | **not deployed yet**: section 11 (honest status, option (a) planned for the morning of 2026-12-14) |
 | password_min_length | 16 | `.env.example`, `app/security.py` (DEFAULT_MIN_LENGTH=16), `app/config.py` (default 16), `ops/check_password_policy.sh` + CI job `password-policy`, `tests/test_app.py`, _TODO: MySQL validate_password_ |
-| password_require_symbol | no | `app/security.py` (DEFAULT_REQUIRE_SYMBOL=False), `app/config.py` (PASSWORD_REQUIRE_SYMBOL=false), CI job `password-policy`, _TODO: MySQL validate_password.special_char_count=0_ |
+| password_require_symbol | no | `app/security.py` (DEFAULT_REQUIRE_SYMBOL=False), `app/config.py` (PASSWORD_REQUIRE_SYMBOL=false), CI job `password-policy`, `sql/roles.mysql.sql` (`validate_password.special_char_count = 0`), evidence 37 |
 | hpa_cpu_target | 60 | `k8s/app/hpa.yaml` (`averageUtilization: 60`), evidence 30 |
 | alert_error_rate_pct | 5 | `k8s/monitoring/alert-rules.yml` (`AppHigh5xxRate` … `> 0.05`), evidence 46 |
 | alert_p95_ms | 600 | `k8s/monitoring/alert-rules.yml` (`AppHighP95Latency` … `> 0.6`), evidence 46 |
@@ -31,7 +31,50 @@ Evidence files are in `docs/evidence/` (flat folder, `NN-<section>-<description>
 Evidence: `03-docker-compose-booths-api.txt`.
 
 ## 1. Architecture
-_TODO: Mermaid diagram (public/private marked), components, request flow._
+The same diagram is in README.md: public part orange, private part green.
+
+```mermaid
+flowchart LR
+  user([Internet user]) -->|HTTP 80/443 only| sg
+  dev([Student laptop<br/>lab keys in env]) -->|SSM Run Command / port forwarding| node
+  gh[GitHub Actions<br/>ci → cd → release<br/>Environment production] -.->|release assets + approval| dev
+  dev -->|ops/deploy.sh: push image| ecr[(ECR<br/>dv-aibol-amantai-8254-app<br/>immutable tags)]
+  subgraph aws[AWS us-east-1 · VPC 10.148.0.0/16]
+    subgraph pub[PUBLIC subnet 10.148.1.0/24]
+      sg{{SG: 80/443 from 0.0.0.0/0<br/>no 22, 3306, 6443}}
+      sg --> node
+      subgraph node[EC2 t3.medium · k3s single node · LabInstanceProfile]
+        traefik[Traefik ingress<br/>/metrics → 403]
+        subgraph ns[ns dv-aibol-amantai-8254 · PSA restricted]
+          app[app Deployment ×2<br/>HPA 60 % CPU]
+          db[(MySQL 8.4 StatefulSet<br/>PVC · ClusterIP only)]
+          bk[CronJob backup<br/>53 4 * * * UTC]
+          mx[mysqld-exporter]
+        end
+        subgraph mon[ns …-monitoring · PSA restricted · ClusterIP only]
+          prom[Prometheus<br/>4 alert rules] --- graf[Grafana]
+        end
+        nex[node-exporter<br/>ns …-node-exporter]
+        traefik --> app --> db
+        bk --> db
+        mx --> db
+        prom -.->|scrape| app & mx & nex
+      end
+    end
+    subgraph priv[PRIVATE subnet 10.148.2.0/24]
+      empty[no instances, no NAT<br/>ADR 0001]
+    end
+  end
+  node -->|instance role, IMDSv2| sm[(Secrets Manager<br/>dv-aibol-amantai-8254/*)]
+  bk -->|gzip + SHA-256| s3[(S3 backups<br/>versioned · SSE · 30-day lifecycle)]
+  node -->|pull with 12 h token| ecr
+  classDef public fill:#ffe9d6,stroke:#d9822b
+  classDef private fill:#e3f2e3,stroke:#3c8c3c
+  class pub public
+  class priv private
+```
+
+Request flow: client → SG (80) → Traefik → Service → one of 2 app pods (HPA 2–4) → MySQL over ClusterIP. A NetworkPolicy admits only pods labelled `mysql-client`. Secrets come from Secrets Manager through `ops/sync_secrets.sh` (ADR 0008). Backups go to S3 (ADR 0004). Prometheus and Grafana are reachable only through SSM port forwarding (ADR 0006).
 
 ## 2. Linux operations
 **VM bootstrap (automated, no manual steps):** `terraform/user_data.sh.tftpl` runs once on first boot (`set -euo pipefail`, log `/var/log/dv-aibol-amantai-8254-bootstrap.log`): installs AWS CLI v2, enables the SSM agent, formats (only if empty) and mounts the data EBS volume at `/mnt/k3s-data` (fstab `nofail`), installs k3s `v1.36.7+k3s1` as a systemd unit **enabled at boot**, with a drop-in `RequiresMountsFor=/mnt/k3s-data`. Measured run: **13:19:47 → 13:20:57 UTC (70 s)**, node Ready (evidence `27-k8s-nodes-wide.txt`).
@@ -292,7 +335,7 @@ For a leaked `app_rw` password, ADR 0005 has a runbook:
 
 Gap vs. ideal: Secrets Manager managed rotation (Lambda) is impossible in the Learner Lab without IAM, so rotation is a documented manual procedure.
 
-_TODO: ADR "how secrets reach pods" (ESO vs sync script)._
+How secrets reach pods, and why there is no External Secrets Operator: ADR [0008](docs/adr/0008-secrets-to-pods-sync-script.md).
 
 ## 9. Security CI gates
 
@@ -365,7 +408,13 @@ Screenshots taken through SSM port forwarding to the ClusterIP (no Ingress):
 _TODO: screenshot 47 (`/alerts` with PodRestarting FIRING; needs a new SIGTERM in one app pod, the 10-min window of the first test has passed)._
 
 ## 11. Logging (Loki + Alloy)
-_TODO_
+**Status: not done.** Loki and Alloy are not deployed, so there is no request_id query and no retention config (evidence 48–50 are missing).
+
+What exists:
+- every app log line carries a `request_id` (header `X-Request-ID`);
+- `kubectl logs` works (README Troubleshooting).
+
+Decision: option (a) is to add Loki (monolithic, filesystem, 7-day retention) and Alloy (DaemonSet) on the morning of 2026-12-14. It runs only after the 0.2.0 deploy, screenshot 47 and the tags, and only if it is done by 08:00 Astana. Otherwise this section stays "not done".
 
 ## 12. CI/CD
 ADR `docs/adr/0007-cd-without-cloud-keys.md`. Third-party actions are pinned to commit SHAs; there are no AWS keys in GitHub.
@@ -443,12 +492,49 @@ _TODO: `54-iac-destroy-reapply.txt`._
 | [0007](docs/adr/0007-cd-without-cloud-keys.md) | CD/release without cloud keys: GitHub builds, scans, signs, gates by Environment approval; the student deploys with `ops/deploy.sh` (image ID check); production would use OIDC role + ECR push + ArgoCD |
 | [0006](docs/adr/0006-monitoring-prometheus-in-cluster.md) | Prometheus + exporters in the cluster, retention 3 days, no Alertmanager / ALB / CloudWatch; PSA exception for node-exporter only; mysqld-exporter as `app_ro`; accepted CVE |
 
-_TODO: 0007 Loki + Alloy, 0008 how secrets reach pods._
+| [0008](docs/adr/0008-secrets-to-pods-sync-script.md) | secrets reach pods through a sync script on the node (instance role, `/dev/fd`), files + `*_FILE` in pods; ESO rejected without IRSA |
+
+No ADR for Loki + Alloy: logging is not implemented yet (section 11).
 
 ## 15. Cost and teardown
 AWS Pricing Calculator (screenshot `55-docs-cost-estimate.png`), us-east-1, if everything ran 24/7: Amazon EC2 (t3.medium + EBS) **$34.37/month** + AWS Secrets Manager (6 secrets) **$2.40/month** = **$36.77/month** ($441.24 for 12 months). Real lab usage is far lower because the instance runs only during sessions (≈ $0.056/h up, ≈ $0.009/h stopped; see `COST_LOG.md`).
 
-_TODO: COST_LOG summary, final `terraform destroy` output (56)._
+**Actually spent** (from `COST_LOG.md`, hours up × hourly price): about **$1.4** by the end of 2026-12-13, against the lab budget of $50.
+- One t3.medium plus EBS, no NAT, no load balancer, no Elastic IP.
+- Everything else (Prometheus, Grafana, backups) runs on the same node or in S3 at almost zero cost.
+
+**Teardown:** `terraform destroy` deletes all data, including the S3 backups with every version, the ECR images and the secrets (README "Teardown"). The latest backup must be downloaded first.
+- `54` (destroy → re-apply) is NOT done before the defence: a live demo comes first.
+
+_TODO: final `terraform destroy` output (56), after the defence and the demo video._
 
 ## 16. Reflection
-_TODO: what went well, what was hard, what I would change, external sources used, AI usage._
+**What went well:**
+- Every area has evidence from the real cluster, with honest numbers: 0 failed requests in rollouts, a restore test that never touches production, a rotation that proves the old password is rejected.
+- Hard rules held: no secret in git (gitleaks over the full history), MySQL never reachable from the internet, no cloud keys on the node or in GitHub.
+
+**What was hard:**
+- Learner Lab limits:
+  - no IAM, so no OIDC or IRSA;
+  - an SCP blocks Terraform's S3 bucket read (ADR 0002);
+  - sessions expire, and the public IP changes.
+- Small images without tools (no `kill`, so SIGTERM was sent from Python).
+- A crash test produced 29 failed requests out of 7200. A process that dies abruptly skips `preStop`; I documented this instead of hiding it.
+- Fitting everything on one 4 GiB node: memory was measured, and the Grafana limit was raised.
+
+**What I would change:**
+- Two nodes or managed Kubernetes, with GitHub OIDC → ECR and GitOps (ArgoCD).
+- Alertmanager with notifications.
+- Traefik metrics in the 5xx alert.
+- A dedicated `exporter` MySQL account.
+- k3s secrets encryption.
+- Loki + Alloy from the start, not as the last module.
+
+**External sources:** official documentation only. k3s, Kubernetes (Pod Security Standards, CronJob, HPA, NetworkPolicy), Traefik v3 middlewares, Prometheus and Alertmanager rules, Grafana provisioning, MySQL 8.4 `validate_password` and `mysqldump`, Terraform AWS provider, AWS Secrets Manager, SSM Session Manager and ECR, Trivy, gitleaks, GitHub Actions (environments, `workflow_run`, artifact attestations), Keep a Changelog, Semantic Versioning.
+
+**AI usage (disclosed honestly):**
+- I worked with an AI coding assistant in the terminal (Claude Code). It drafted most of the code, manifests, scripts and documents, ran the commands I allowed, and helped with diagnosis.
+- I set the order of work. Every change to AWS or the cluster ran only after it showed me a plan (and the cost for AWS) and I answered "yes".
+- I checked every PR and the 6 CI checks before merging, took all screenshots, and approved the production release myself.
+- I can explain every file; that is the point of the defence.
+- Commits are authored by me and do not mention the assistant. This section is the disclosure.
