@@ -1,6 +1,6 @@
 # ADR 0006: Monitoring with Prometheus in the cluster (no Alertmanager, Loki, ALB or CloudWatch)
 
-- Status: accepted (Grafana deployment follows in a separate module; the dashboard JSON is already in git)
+- Status: accepted (Grafana added 2026-12-13 22:07 UTC, see "Grafana" below)
 - Date: 2026-12-14
 - Variant: dv-aibol-amantai-8254 (alert_error_rate_pct 5, alert_p95_ms 600, logging_stack loki-alloy later)
 
@@ -81,3 +81,34 @@ bucket, which is enough for an alert threshold.
   - Traefik kept sending requests to the dying pod until readiness removed it.
   - These errors happened at the proxy, so the app counted no 5xx. Lesson: the 5xx alert is fed by app
     metrics only. Adding Traefik metrics (`traefik_service_requests_total`) would catch proxy errors.
+
+## Grafana (added 2026-12-13)
+- `grafana/grafana:13.3.3` (newest 13.3.x) runs as a Deployment in `dv-aibol-amantai-8254-monitoring` under
+  PSA restricted:
+  - uid 472, read-only root FS, all capabilities dropped;
+  - emptyDir for data, so the instance keeps no state;
+  - **ClusterIP only, no Ingress**; access through SSM port forwarding.
+- The datasource (Prometheus, `uid: prometheus`, read-only) and the dashboard
+  `k8s/monitoring/grafana/dashboard-career-fair-booths.json` are provisioned from ConfigMaps, so the
+  dashboard in the UI is always the one in git.
+- Admin password: Secrets Manager `dv-aibol-amantai-8254/grafana-admin-password` → `ops/sync_secrets.sh` →
+  Secret `dv-aibol-amantai-8254-grafana` → `GF_SECURITY_ADMIN_PASSWORD__FILE`. It is never in env, a
+  manifest or a log.
+- Hardening settings: anonymous access, sign-up, telemetry, update checks and plugin preinstall are all
+  disabled.
+- Memory: 305 MiB was measured right after start, so the limit was raised from 384Mi to **512Mi**
+  (request 256Mi). Steady state is 258 MiB; the node is at 48 %.
+- **Accepted image risk:** 6 HIGH CVEs (10 package findings), all fixable upstream but not yet in a
+  Grafana release.
+
+  | CVE | Package | Why it is acceptable here |
+  |---|---|---|
+  | CVE-2026-140044 | busybox | busybox httpd is not used |
+  | CVE-2026-107494, CVE-2026-124709 | OpenSSL | QUIC is not used; plain HTTP inside the cluster |
+  | CVE-2026-137181 | OpenFGA | needs a logged-in user; anonymous access and sign-up are off |
+  | CVE-2026-21728, CVE-2026-28377 | bundled Tempo plugin | no Tempo datasource is configured |
+
+  Exposure is limited to the cluster network. Each CVE is listed in `.trivyignore.yaml` with its reason.
+  Re-scan on the next Grafana patch.
+- Evidence `79-monitoring-grafana-provisioned.txt`; screenshot `45-monitoring-grafana-dashboard.png`.
+

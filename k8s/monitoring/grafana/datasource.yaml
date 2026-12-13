@@ -1,0 +1,10 @@
+# Grafana datasource (provisioned, read-only in the UI). uid "prometheus" is the one the dashboard JSON uses.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://dv-aibol-amantai-8254-prometheus:9090
+    isDefault: true
+    editable: false

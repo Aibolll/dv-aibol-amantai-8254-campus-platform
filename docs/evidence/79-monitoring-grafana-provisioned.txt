@@ -1,0 +1,52 @@
+curl http://<grafana ClusterIP>:3000/api/health, /api/datasources, /api/datasources/uid/prometheus/health, /api/search, /api/dashboards/uid/dv-aibol-amantai-8254-k3s (on the node via SSM; admin password from the K8s Secret through curl -K <(…), never printed); kubectl top
+2026-12-13 22:09:10 UTC
+
+Grafana 13.3.3 in namespace dv-aibol-amantai-8254-monitoring (PSA restricted), Service ClusterIP only, no Ingress.
+Admin password: Secrets Manager dv-aibol-amantai-8254/grafana-admin-password -> ops/sync_secrets.sh -> Secret
+dv-aibol-amantai-8254-grafana (sync output: admin-password=***(24 chars)) -> GF_SECURITY_ADMIN_PASSWORD__FILE.
+
+=== 1. first start (limits 128Mi/384Mi)
+### GET /api/health (no auth)
+{
+  "database": "ok",
+  "version": "13.3.3",
+  "commit": "7d4519f76bb81ccccbce79f9743bb2e2adf6a814"
+}
+### GET /api/datasources (admin, password from the Secret, not printed)
+name=Prometheus uid=prometheus type=prometheus url=http://dv-aibol-amantai-8254-prometheus:9090 default=True readOnly=True
+### GET /api/datasources/uid/prometheus/health
+status=OK | Successfully queried the Prometheus API.
+### GET /api/search?type=dash-db
+title=Career Fair Booths - dv-aibol-amantai-8254 (k3s) uid=dv-aibol-amantai-8254-k3s folder=dv-aibol-amantai-8254
+### dashboard panels
+11 panels: Requests per second by route, p95 latency (s), 5xx errors per second, Booths in DB, DB up, Pod restarts (10 min) - alert PodRestarting, Node CPU used, Node memory used, Disk used (/ and /mnt/k3s-data), MySQL up (mysqld-exporter) - alert MySQLDown, 5xx ratio - alert > 5 %
+### anonymous access is off: GET /api/search without login -> HTTP 401
+### Service type (no Ingress): ClusterIP; ingresses in dv-aibol-amantai-8254-monitoring: 0
+### pod security
+runAsUser=472 runAsNonRoot=true readOnlyRootFilesystem=true image=grafana/grafana:13.3.3
+PSA enforce on dv-aibol-amantai-8254-monitoring: restricted
+### kubectl top (memory)
+dv-aibol-amantai-8254-grafana-7889654795-m8mmc              10m   305Mi   
+dv-aibol-amantai-8254-kube-state-metrics-554cbb6d5b-kg6qt   1m    15Mi    
+dv-aibol-amantai-8254-prometheus-0                          4m    55Mi    
+dv-aibol-amantai-8254-k3s-server   132m   6%    2312Mi   60%   
+[ssm status: Success, remote exit code: 0]
+
+=== 2. memory limit raised after measuring 305Mi at start (80 % of 384Mi): requests 256Mi, limits 512Mi
+deployment "dv-aibol-amantai-8254-grafana" successfully rolled out
+dv-aibol-amantai-8254-grafana-7f95bcbb9c-qzjw4              1/1   Running   0     89s
+dv-aibol-amantai-8254-kube-state-metrics-554cbb6d5b-kg6qt   1/1   Running   0     98m
+dv-aibol-amantai-8254-prometheus-0                          1/1   Running   0     99m
+grafana resources: {"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"50m","memory":"256Mi"}}
+/api/health: {"database":"ok","version":"13.3.3","commit":"7d4519f76bb81ccccbce79f9743bb2e2adf6a814"}
+dv-aibol-amantai-8254-grafana-7f95bcbb9c-qzjw4              10m   258Mi   
+dv-aibol-amantai-8254-kube-state-metrics-554cbb6d5b-kg6qt   1m    15Mi    
+dv-aibol-amantai-8254-prometheus-0                          5m    57Mi    
+dv-aibol-amantai-8254-k3s-server   133m   6%    1856Mi   48%   
+[ssm status: Success, remote exit code: 0]
+
+=== Result
+- datasource Prometheus (uid prometheus, read-only, health OK); dashboard 'Career Fair Booths - dv-aibol-amantai-8254 (k3s)' provisioned from git (11 panels)
+- anonymous access off (401), no Ingress, ClusterIP; non-root uid 472, read-only root FS, PSA restricted
+- memory: Grafana 258Mi of 512Mi limit; whole node 48 %
+- image grafana/grafana:13.3.3: 6 HIGH CVEs (10 package findings) accepted in .trivyignore.yaml / ADR 0006; no password or token in this output
