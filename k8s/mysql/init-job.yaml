@@ -23,6 +23,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 999
         runAsGroup: 999
+        fsGroup: 999            # Secret files are 0440 root:<fsGroup>; without it uid 999 cannot read them
         seccompProfile:
           type: RuntimeDefault
       containers:
