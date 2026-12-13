@@ -15,6 +15,9 @@ data/
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
+# saved plans contain resource values incl. generated secrets
+tfplan
+*.tfplan
 crash.log
 crash.*.log
 override.tf

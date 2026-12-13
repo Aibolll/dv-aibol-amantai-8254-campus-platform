@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Bootstrap of the ${prefix} k3s server (runs once, on first boot, as root).
+# Contains NO secrets: AWS access comes from the instance profile (LabRole) via IMDSv2.
+# Log: /var/log/${prefix}-bootstrap.log   Done marker: /var/lib/${prefix}-bootstrap.done
+set -euo pipefail
+exec > >(tee -a /var/log/${prefix}-bootstrap.log) 2>&1
+echo "bootstrap start: $(date -u +%FT%TZ)"
+
+hostnamectl set-hostname ${prefix}-k3s-server
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y --no-install-recommends curl unzip jq ca-certificates mysql-client-core-8.0 || \
+  apt-get install -y --no-install-recommends curl unzip jq ca-certificates
+
+# AWS CLI v2 (used with instance-profile credentials only: identity check, ECR token)
+if ! command -v aws >/dev/null; then
+  curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+  unzip -q /tmp/awscliv2.zip -d /tmp
+  /tmp/aws/install
+  rm -rf /tmp/aws /tmp/awscliv2.zip
+fi
+
+# SSM agent (preinstalled as a snap on Ubuntu AMIs): make sure it runs at boot
+snap start --enable amazon-ssm-agent 2>/dev/null || true
+
+# --- data volume for PVCs (MySQL, Prometheus, Loki) ---
+VOL_ID="${data_volume_id}"
+DEV="/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_$(echo "$VOL_ID" | tr -d '-')"
+for i in $(seq 1 60); do
+  [ -e "$DEV" ] && break
+  echo "waiting for data volume $VOL_ID ($i/60)"; sleep 5
+done
+[ -e "$DEV" ] || { echo "ERROR: data volume $VOL_ID not attached"; exit 1; }
+if ! blkid "$DEV" >/dev/null 2>&1; then
+  mkfs.ext4 -L k3s-data "$DEV"   # only on a brand-new empty volume, never reformats data
+fi
+mkdir -p /mnt/k3s-data
+UUID=$(blkid -s UUID -o value "$DEV")
+grep -q "$UUID" /etc/fstab || echo "UUID=$UUID /mnt/k3s-data ext4 defaults,nofail 0 2" >> /etc/fstab
+mount -a
+mkdir -p /mnt/k3s-data/local-path
+
+# --- k3s server (systemd unit, enabled at boot) ---
+mkdir -p /etc/rancher/k3s
+cat > /etc/rancher/k3s/config.yaml <<'EOF'
+node-name: ${prefix}-k3s-server
+write-kubeconfig-mode: "0600"
+default-local-storage-path: /mnt/k3s-data/local-path
+secrets-encryption: true
+node-label:
+  - "project=${prefix}"
+EOF
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" sh -s - server
+
+# k3s must start only after the data volume is mounted
+mkdir -p /etc/systemd/system/k3s.service.d
+cat > /etc/systemd/system/k3s.service.d/10-data-mount.conf <<'EOF'
+[Unit]
+RequiresMountsFor=/mnt/k3s-data
+EOF
+systemctl daemon-reload
+systemctl enable k3s
+
+# wait until the node is Ready
+for i in $(seq 1 60); do
+  k3s kubectl get nodes 2>/dev/null | grep -q " Ready" && break
+  sleep 5
+done
+k3s kubectl get nodes -o wide
+
+echo 'export KUBECONFIG=/etc/rancher/k3s/k3s.yaml' > /etc/profile.d/k3s.sh
+echo "AWS_DEFAULT_REGION=${region}" >> /etc/environment
+
+touch /var/lib/${prefix}-bootstrap.done
+echo "bootstrap done: $(date -u +%FT%TZ)"

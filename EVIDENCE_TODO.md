@@ -73,3 +73,25 @@ Rules:
 | 59 | `59-git-enforce-admins.txt` | branch protection: `enforce_admins: true`, 6 required checks | 3 | done |
 | 60 | `60-ci-pr6-gate-fixed.txt` | PR #6 after fix: all checks pass, `mergeStateStatus: CLEAN` | 9 | done |
 | 61 | `61-ci-pr4-actions-runs-green.png` | Actions list: PR #4 (security gates) runs green, history of green runs | 9, 12 | done |
+| 62 | `62-secrets-gitleaks-pre-terraform.txt` | gitleaks before the Terraform PR: full history (16 commits) + staged index, no leaks | 8, 9 | done |
+
+## Open TODOs in REPORT.md (numbered; tick when the section is filled)
+
+| # | Report § | What is missing | Blocked by |
+|---|---|---|---|
+| 1 | 1 Architecture | Mermaid diagram (public/private marked), components, request flow | k8s manifests |
+| 2 | 2 Linux operations | `ops/backup.sh`, `ops/restore.sh`, `ops/healthcheck.sh`, CronJob, user-data bootstrap, troubleshooting (evidence 53) | MySQL module |
+| 3 | 3 Git workflow | ≥ 8 merged PRs (07), tags v0.1.0 / v0.2.0 / v1.0.0 + Releases + `CHANGELOG.md` (08), tag `final`, issues list (06) | more modules |
+| 4 | 4 Cloud and network | evidence 20, 21, 22, 23 | `terraform apply` (AWS keys) |
+| 5 | 5 Docker and registry | image size + `id` (24), `docker history` (25), ECR tags SHA + semver (26) | ECR push (AWS keys) |
+| 6 | 6 Orchestration | whole section (evidence 27–32) | apply + k8s manifests |
+| 7 | 7 Database | whole section (evidence 33–40) | MySQL module |
+| 8 | 8 Secret management | whole section (evidence 41–43) | secrets module |
+| 9 | 9 Security CI gates | re-capture 15 with `terraform/` + `k8s/` scanned | k8s manifests |
+| 10 | 10 Monitoring | whole section (evidence 44–47) | monitoring module |
+| 11 | 11 Logging | whole section (evidence 48–50) | logging module |
+| 12 | 12 CI/CD | whole section (evidence 51, 52) | CD module |
+| 13 | 13 Terraform | evidence 17, 18, 19, 54 | `terraform plan/apply` (AWS keys) |
+| 14 | 14 ADRs | 0002 Loki + Alloy, 0003 secrets to pods, 0004 backup strategy | respective modules |
+| 15 | 15 Cost and teardown | Pricing Calculator screenshot (55), COST_LOG summary, final destroy (56) | end of project |
+| 16 | 16 Reflection | what went well / hard / change, external sources, AI usage | end of project |

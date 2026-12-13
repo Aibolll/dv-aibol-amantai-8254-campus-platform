@@ -14,6 +14,20 @@ Reference prices (us-east-1, on-demand, verify in AWS Pricing Calculator):
 | Secrets Manager | $0.40 / secret-month |
 | NAT gateway / ALB | not used (would be ~$0.045 / h + ~$0.0225 / h) |
 
+**Estimate for the Terraform stack (terraform/):**
+
+| Item | Qty | While running | While instance stopped |
+|---|---|---|---|
+| EC2 t3.medium | 1 | $0.0416/h | $0 |
+| Public IPv4 | 1 | $0.0050/h | $0 (released on stop) |
+| EBS gp3 root 30 GB + data 20 GB | 50 GB | $0.0055/h | $0.0055/h |
+| Secrets Manager | 6 secrets | $0.0033/h | $0.0033/h |
+| ECR + S3 | < 1 GB | ~$0.0002/h | ~$0.0002/h |
+| **Total** | | **≈ $0.056/h (≈ $1.35/day 24 h)** | **≈ $0.009/h** |
+
+Plan: ~2 working sessions × ~5 h up + idle stopped time until destroy ≈ $0.6–1.5 total, far below $50.
+
 | Date (UTC) | Start | Stop | What was running | Hours | Est. cost | Running total |
 |---|---|---|---|---|---|---|
 | 2026-12-13 | — | — | local only (Docker Compose); no AWS resources yet | 0 | $0.00 | $0.00 |
+| 2026-12-13 | — | — | lab counter at start of project: used $0.9 of $50 (evidence `00-cost-learner-lab-start.png`) | — | (lab) $0.90 | $0.90 |
