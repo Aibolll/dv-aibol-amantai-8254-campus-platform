@@ -11,22 +11,23 @@ Rules:
 
 | # | File | What it shows | Report § | Status |
 |---|---|---|---|---|
+| 00 | `00-cost-learner-lab-start.png` | Learner Lab at project start: used $0.9 of $50, us-east-1 | 15 | done |
 | 01 | `01-docker-compose-ps.txt` | compose: app + MySQL 8.4 healthy, MySQL port not published | 5 | done |
 | 02 | `02-docker-compose-healthz-readyz.txt` | local `/healthz` 200, `/readyz` 200 (db+storage) | 5 | done |
 | 03 | `03-docker-compose-booths-api.txt` | theme: POST/GET `/api/booths`, `/info` app = Career Fair Booths | 0, 5 | done |
 | 04 | `04-git-branch-protection.txt` | `gh api .../branches/main/protection`: PR required, 1 check, no force-push | 3 | done |
-| 05 | `05-git-branch-protection.png` | GitHub Settings → Branches → rule for `main` | 3 | screenshot needed from student |
+| 05 | `05-git-branch-protection.png` | GitHub Settings → Branches → rule for `main` | 3 | done |
 | 06 | `06-git-issues-list.txt` | `gh issue list --state all`: issues per block | 3 | todo |
 | 07 | `07-git-merged-prs.txt` | `gh pr list --state merged`: ≥ 8 merged PRs | 3 | todo |
 | 08 | `08-git-tags-releases.txt` | `git tag -l`, `gh release list`: v0.1.0, v0.2.0, v1.0.0, final | 3 | todo |
-| 09 | `09-ci-gitleaks-full-history.txt` | `gitleaks detect` over full history: no leaks | 8, 9 | todo |
+| 09 | `09-ci-gitleaks-full-history.txt` | `gitleaks detect` over full history: no leaks | 8, 9 | done |
 | 10 | `10-ci-pr-checks-green.png` | PR page with all required checks green | 9, 12 | screenshot needed from student |
 | 11 | `11-ci-pr-blocked-by-gate.png` | PR blocked by a failing security gate | 9 | screenshot needed from student |
 | 12 | `12-ci-pr-gate-fixed.png` | same PR after the fix, checks green | 9 | screenshot needed from student |
-| 13 | `13-ci-trivy-image-scan.txt` | Trivy image scan HIGH/CRITICAL result (+ accepted exceptions) | 9 | todo |
-| 14 | `14-ci-pip-audit.txt` | pip-audit result | 9 | todo |
-| 15 | `15-ci-iac-scan.txt` | trivy config on `terraform/` and `k8s/` | 9 | todo |
-| 16 | `16-ci-password-policy-job.txt` | weak passwords rejected, strong accepted (min 16, no symbol) | 7, 9 | todo |
+| 13 | `13-ci-trivy-image-scan.txt` | Trivy image scan HIGH/CRITICAL result (+ accepted exceptions) | 9 | done |
+| 14 | `14-ci-pip-audit.txt` | pip-audit result | 9 | done |
+| 15 | `15-ci-iac-scan.txt` | trivy config on `terraform/` and `k8s/` | 9 | partial: Dockerfile only, re-capture after terraform/ + k8s/ exist |
+| 16 | `16-ci-password-policy-job.txt` | weak passwords rejected, strong accepted (min 16, no symbol) | 7, 9 | done |
 | 17 | `17-iac-terraform-plan.txt` | first `terraform plan` (all names with prefix) | 13 | todo |
 | 18 | `18-iac-terraform-apply.txt` | `terraform apply` output (outputs, secrets masked) | 13 | todo |
 | 19 | `19-iac-terraform-plan-clean.txt` | `terraform plan` after apply: No changes | 13 | todo |
@@ -67,3 +68,4 @@ Rules:
 | 54 | `54-iac-destroy-reapply.txt` | `terraform destroy` then `apply` again (reproducibility) | 13 | todo |
 | 55 | `55-docs-cost-estimate.png` | AWS Pricing Calculator estimate | 15 | screenshot needed from student |
 | 56 | `56-iac-terraform-destroy-final.txt` | final `terraform destroy` output | 15 | todo |
+| 57 | `57-git-pr2-merged-ci-green.png` | Actions: PR #2 runs green, merge to main (`d375da7`) green | 3, 12 | done |

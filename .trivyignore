@@ -1,0 +1,5 @@
+# Accepted Trivy exceptions for dv-aibol-amantai-8254.
+# Every entry needs: ID, reason, who accepted, review date. Keep this list short.
+# Format: <CVE-or-check-ID>   # reason | accepted by | review by YYYY-MM-DD
+#
+# (no accepted exceptions yet)

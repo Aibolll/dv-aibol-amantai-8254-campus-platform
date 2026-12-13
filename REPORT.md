@@ -1,6 +1,7 @@
 # Final Project Report — "My Service in Production"
 
 **Course:** CSS4003 DevOps 2 · **Student:** Aibol Amantai · **Variant prefix:** `dv-aibol-amantai-8254`
+**Track:** AWS Academy Learner Lab (us-east-1, `LabRole` / `LabInstanceProfile`, temporary credentials)
 **Service:** Career Fair Booths · **Repository:** https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform
 **Demo video:** _TODO_ · **Submitted commit:** tag `final` (_TODO_)
 
@@ -19,8 +20,8 @@ Evidence files are in `docs/evidence/` (flat folder, `NN-<section>-<description>
 | clickhouse_required | no | ClickHouse removed from `compose.yaml` |
 | cluster | k3s-1-node | _TODO: terraform/ user-data_ |
 | logging_stack | loki-alloy | _TODO_ |
-| password_min_length | 16 | `.env.example` (PASSWORD_MIN_LENGTH=16), _TODO: app/security.py, MySQL validate_password, CI job_ |
-| password_require_symbol | no | _TODO: app/security.py, MySQL validate_password.special_char_count=0, CI job_ |
+| password_min_length | 16 | `.env.example`, `app/security.py` (DEFAULT_MIN_LENGTH=16), `app/config.py` (default 16), `ops/check_password_policy.sh` + CI job `password-policy`, `tests/test_app.py`, _TODO: MySQL validate_password_ |
+| password_require_symbol | no | `app/security.py` (DEFAULT_REQUIRE_SYMBOL=False), `app/config.py` (PASSWORD_REQUIRE_SYMBOL=false), CI job `password-policy`, _TODO: MySQL validate_password.special_char_count=0_ |
 | hpa_cpu_target | 60 | _TODO: k8s/ HPA_ |
 | alert_error_rate_pct | 5 | _TODO: Prometheus rules_ |
 | alert_p95_ms | 600 | _TODO: Prometheus rules_ |
@@ -36,7 +37,29 @@ _TODO: Mermaid diagram (public/private marked), components, request flow._
 _TODO: ops/backup.sh, ops/restore.sh, ops/healthcheck.sh, CronJob, user-data bootstrap, troubleshooting._
 
 ## 3. Git workflow
-_TODO: branch protection, issues → branches → PRs, conventional commits, tags/releases, CHANGELOG._
+**Flow.** Every change starts as a GitHub Issue, is done on its own branch (`feat/…`, `ci/…`, `fix/…`, `docs/…`), goes through a Pull Request with CI, and is squash-merged into `main` on GitHub. Commit messages follow Conventional Commits (`feat:`, `fix:`, `ci:`, `docs:`, `chore:`).
+
+| Issue | Branch | PR | Status |
+|---|---|---|---|
+| [#1](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/1) apply Career fair booths theme | `feat/career-fair-booths-theme` | [#2](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/2) `feat: career fair booths theme` | merged (squash, `d375da7`), check `test` green (screenshot `57-git-pr2-merged-ci-green.png`) |
+| [#3](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/issues/3) security gates | `ci/security-gates` | _in progress_ | |
+
+**Branch protection on `main`** (set via GitHub API, evidence `04-git-branch-protection.txt`, screenshot `05-git-branch-protection.png`):
+
+| Rule | Value | Why |
+|---|---|---|
+| Pull request required before merge | yes | no direct pushes; every change is visible and reviewable |
+| Required status checks | `test` (security gates added in PR for #3) | a red CI blocks the merge |
+| Branch must be up to date (strict) | yes | checks run on the code that actually lands in `main` |
+| Conversation resolution required | yes | review comments cannot be ignored |
+| Force-push | blocked | history of `main` cannot be rewritten |
+| Branch deletion | blocked | `main` cannot be deleted |
+
+Note: the project has one developer, so the required number of approving reviews is 0 (GitHub does not allow approving your own PR); the PR + required checks are the gate.
+
+**Secret hygiene.** `.gitignore` covers `.env`, `*.tfstate*`, `*.tfvars`, `.terraform/`, `*.pem`, `*.key`, kubeconfig/`k3s.yaml`, `.aws/`, `credentials` from the start. Before each push `gitleaks detect` is run over the full history (locally via the `zricethezav/gitleaks` image): **no leaks found** (evidence `09-ci-gitleaks-full-history.txt`); from PR #3 on, the same scan runs in CI as a required check.
+
+_TODO: ≥ 8 merged PRs (`07-git-merged-prs.txt`), tags v0.1.0 / v0.2.0 / v1.0.0 + Releases + `CHANGELOG.md` (`08-git-tags-releases.txt`), tag `final`._
 
 ## 4. Cloud and network
 _TODO: VPC, subnets, route tables, firewall rule table (rule, source, port, why), MySQL unreachable proof, instance profile._
@@ -60,11 +83,19 @@ _TODO_
 
 | Gate | Tool | Runs on | Fails on | Required check | Evidence |
 |---|---|---|---|---|---|
-| Secret scan | gitleaks | every PR | any finding | _TODO_ | |
-| Image scan | Trivy | every PR | HIGH/CRITICAL | _TODO_ | |
-| Dependency audit | pip-audit | every PR | known vuln | _TODO_ | |
-| IaC scan | trivy config | every PR | HIGH/CRITICAL misconfig | _TODO_ | |
-| Password policy | check-password | every PR | weak password accepted | _TODO_ | |
+| Secret scan | gitleaks v8.30.1, full history (`fetch-depth: 0`), values redacted | every PR + push to main | any finding | `gitleaks` | `09-ci-gitleaks-full-history.txt` |
+| Image scan | Trivy 0.77.0 `image`, `--ignore-unfixed` | every PR + push to main | HIGH/CRITICAL | `trivy-image` | `13-ci-trivy-image-scan.txt`, [run](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/actions/runs/49107868050) |
+| Dependency audit | pip-audit on `requirements.txt` | every PR + push to main | any known vuln | `pip-audit` | `14-ci-pip-audit.txt`, [run](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/actions/runs/49107868050) |
+| IaC scan | Trivy 0.77.0 `config` (Dockerfile, compose, `terraform/`, `k8s/`) | every PR + push to main | HIGH/CRITICAL misconfig | `iac-scan` | `15-ci-iac-scan.txt`, [run](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/actions/runs/49107868050) |
+| Password policy | `ops/check_password_policy.sh` → running app `/api/admin/check-password` | every PR + push to main | weak password accepted or strong rejected | `password-policy` | `16-ci-password-policy-job.txt`, [run](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/actions/runs/49107868050) |
+
+All jobs are defined in `.github/workflows/ci.yml`. Scanner images are pinned to versions and run as plain `docker run` (no third-party marketplace actions for scanners, so a hijacked action tag cannot run in CI).
+
+**Accepted exceptions:** none. The file `.trivyignore` exists and requires ID, reason, owner and review date for every entry.
+
+**Password policy (variant: min 16, symbol not required).** `app/security.py` requires length ≥ 16, an upper-case letter, a lower-case letter, a digit and "not a common password"; a symbol is reported (`has_symbol`) but not required (`PASSWORD_REQUIRE_SYMBOL=false`). This mirrors MySQL `validate_password` (length=16, mixed_case_count=1, number_count=1, special_char_count=0). The CI job starts the app with a throwaway `SECRET_KEY` generated inside the job (masked, never printed) and checks 6 weak examples (must be rejected, including a 15-char one and a common 16-char one) and 3 strong ones (must be accepted, including `CareerFairBooths2026` without a symbol).
+
+_TODO: one PR blocked by a gate and its fix._
 
 ## 10. Monitoring
 _TODO_
