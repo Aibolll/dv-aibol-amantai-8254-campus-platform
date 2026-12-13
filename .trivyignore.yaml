@@ -3,6 +3,16 @@
 # Accepted by: Aibol Amantai. Review by: 2026-12-14.
 
 misconfigurations:
+  - id: KSV-0121
+    paths:
+      - "k8s/monitoring/node-exporter.yaml"
+    statement: >-
+      node-exporter must read the HOST /proc, /sys and / to report node CPU, memory and disk
+      (requirement: node metrics). The hostPath volumes are mounted read-only, the container runs
+      as uid 65534 without hostNetwork/hostPID, privilege escalation off, all capabilities dropped.
+      It lives alone in namespace dv-aibol-amantai-8254-node-exporter (the only PSA exception,
+      warn/audit restricted). ADR 0006.
+
   - id: AWS-0104
     paths:
       - "terraform/security_groups.tf"
@@ -19,3 +29,14 @@ misconfigurations:
       Backup bucket uses SSE-S3 (AES256) instead of a customer managed KMS key. In Learner Lab
       IAM cannot be changed, so a CMK key policy cannot be scoped to a least-privilege role; the
       node uses the shared LabRole. Data is still encrypted at rest, versioned, TLS-only and not public.
+
+vulnerabilities:
+  - id: CVE-2026-78661
+    paths:
+      - "bin/mysqld_exporter"   # binary inside prom/mysqld-exporter:v0.21.0 (k8s/monitoring/mysqld-exporter.yaml)
+    statement: >-
+      HIGH in golang.org/x/net/html v0.61.0 (fixed in 0.62.0) inside prom/mysqld-exporter:v0.21.0, the
+      newest exporter release (2026-12-13): no exporter build with the fix exists yet. The HTML parser is
+      not used on untrusted input by the exporter (it serves /metrics and reads MySQL status). The pod has
+      no Ingress, runs as uid 65534, read-only root FS, all capabilities dropped. Re-check with Trivy when
+      a new mysqld-exporter release appears. ADR 0006.

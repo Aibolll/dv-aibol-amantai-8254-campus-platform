@@ -1,0 +1,51 @@
+# Prometheus of dv-aibol-amantai-8254 (k8s/monitoring). Pods are discovered per namespace
+# (Roles, not cluster-wide). Every app replica is scraped directly (not through the Ingress).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: dv-aibol-amantai-8254-k3s
+rule_files:
+  - /etc/prometheus/rules/*.yml
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: dv-aibol-amantai-8254-app
+    metrics_path: /metrics
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: {names: ["dv-aibol-amantai-8254"]}
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_name]
+        regex: dv-aibol-amantai-8254-app;http
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+
+  - job_name: mysqld
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: {names: ["dv-aibol-amantai-8254"]}
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_name]
+        regex: dv-aibol-amantai-8254-mysqld-exporter;metrics
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+
+  - job_name: node-exporter
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: {names: ["dv-aibol-amantai-8254-node-exporter"]}
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        regex: metrics
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_node_name]
+        target_label: node
+
+  - job_name: kube-state-metrics
+    static_configs:
+      - targets: ["dv-aibol-amantai-8254-kube-state-metrics.dv-aibol-amantai-8254-monitoring.svc:8080"]

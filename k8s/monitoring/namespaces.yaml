@@ -1,0 +1,24 @@
+# Monitoring namespaces of dv-aibol-amantai-8254.
+# - monitoring: Prometheus, kube-state-metrics (and Grafana): Pod Security "restricted" like the app.
+# - node-exporter: the ONLY documented PSA exception (ADR 0006). node-exporter must read the host's
+#   /proc, /sys and / through read-only hostPath volumes, which "restricted" and "baseline" forbid.
+#   enforce=privileged, but warn/audit=restricted keep every deviation visible. No hostNetwork/hostPID.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dv-aibol-amantai-8254-monitoring
+  labels:
+    app.kubernetes.io/part-of: dv-aibol-amantai-8254
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dv-aibol-amantai-8254-node-exporter
+  labels:
+    app.kubernetes.io/part-of: dv-aibol-amantai-8254
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

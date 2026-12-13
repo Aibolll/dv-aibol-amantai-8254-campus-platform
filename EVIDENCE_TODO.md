@@ -56,9 +56,11 @@ Rules:
 | 42 | `42-secrets-k8s-synced.txt` | Kubernetes Secret created by sync (keys only, values masked) | 8 | done |
 | 43 | `43-secrets-rotation-demo.txt` | `backup` password rotated in Secrets Manager → K8s Secret → MySQL; old one rejected (1045), new one accepted; backup + healthcheck OK | 8 | done |
 | 44 | `44-monitoring-prometheus-targets.png` | Prometheus targets: app, node-exporter, mysqld-exporter UP | 10 | screenshot needed from student |
+| 44 | `44-monitoring-prometheus-targets.txt` | all 6 targets up via the Prometheus API, sample queries, memory | 10 | done |
 | 45 | `45-monitoring-grafana-dashboard.png` | RED, pod restarts, node CPU/mem, DB health | 10 | screenshot needed from student |
-| 46 | `46-monitoring-alert-rules.txt` | rules: 5xx > 5 %, p95 > 600 ms, + 1 more | 10 | todo |
+| 46 | `46-monitoring-alert-rules.txt` | 4 rules (5xx > 5 %, p95 > 600 ms, PodRestarting, MySQLDown) + `/metrics` 403 from the internet | 10 | done |
 | 47 | `47-monitoring-alert-firing.png` | one alert in state Firing | 10 | screenshot needed from student |
+| 47 | `47-monitoring-alert-fired.txt` | SIGTERM to PID 1 in one app pod under k6 → PodRestarting firing; k6 0.40 % failed (explained) | 10 | done |
 | 48 | `48-logging-request-id-query.txt` | LogQL query following one request_id + result | 11 | todo |
 | 49 | `49-logging-request-id-grafana.png` | same query in Grafana Explore | 11 | screenshot needed from student |
 | 50 | `50-logging-loki-retention.txt` | Loki retention config (7 days) | 11 | todo |
@@ -97,9 +99,9 @@ Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 7
 
 | # | File | When | Where / how |
 |---|---|---|---|
-| 44 | `44-monitoring-prometheus-targets.png` | monitoring module | Prometheus → Status → Targets |
-| 45 | `45-monitoring-grafana-dashboard.png` | monitoring module | Grafana → dashboard Career Fair Booths |
-| 47 | `47-monitoring-alert-firing.png` | monitoring module | Prometheus/Grafana alerts, one Firing |
+| 44 | `44-monitoring-prometheus-targets.png` | after SSM port forwarding works | `aws ssm start-session --target i-03dcb2a55ca51ff6e --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters host=<prometheus ClusterIP>,portNumber=9090,localPortNumber=9090` → http://localhost:9090 → Status → Target health: all UP |
+| 45 | `45-monitoring-grafana-dashboard.png` | after the Grafana module (morning) | Grafana → dashboard Career Fair Booths - dv-aibol-amantai-8254 |
+| 47 | `47-monitoring-alert-firing.png` | within 10 min after a restart (PodRestarting has a 10-min window) | Prometheus http://localhost:9090/alerts → PodRestarting FIRING (re-trigger with the same python SIGTERM command if the window passed) |
 | 49 | `49-logging-request-id-grafana.png` | logging module | Grafana → Explore → Loki, request_id query |
 | 51 | `51-ci-main-deploy-run.png` | CD module | Actions → run on main: build → ECR push → deploy |
 | 52 | `52-ci-release-approval.png` | release (tag v*) | Actions → run waiting for "prod" approval / approved |
@@ -119,7 +121,7 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | 7 | 7 Database | done (33–40, 76, 78); MySQL server upgrade 8.4.6 → 8.4.13.1 optional | — |
 | 8 | 8 Secret management | done (41, 42, 43, ECR timer); ADR "how secrets reach pods" left | docs module |
 | 9 | 9 Security CI gates | re-capture 15 with `terraform/` + `k8s/` scanned | k8s manifests |
-| 10 | 10 Monitoring | whole section (evidence 44–47) | monitoring module |
+| 10 | 10 Monitoring | Prometheus, exporters, 4 alerts, fired alert, dashboard JSON done (44 txt, 46, 47 txt); Grafana + screenshots 44, 45, 47 left | Grafana module, student |
 | 11 | 11 Logging | whole section (evidence 48–50) | logging module |
 | 12 | 12 CI/CD | whole section (evidence 51, 52) | CD module |
 | 13 | 13 Terraform | evidence 54 (destroy → re-apply) | end of project |

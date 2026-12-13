@@ -1,0 +1,54 @@
+kubectl exec <ONE app pod> -c app -- python -c 'import os, signal; os.kill(1, signal.SIGTERM)'  with k6 running; then ALERTS{alertstate="firing"}
+2026-12-13 20:40:12 UTC
+
+Goal: fire the own alert PodRestarting on purpose with a real container crash, in ONE of 2 app replicas, while k6 sends
+20 iterations/s (2 requests each) for 3 minutes from the student's PC. MySQL and data not touched.
+First attempt `kill 1` failed: the slim app image has no `kill` binary (nothing happened, 0 restarts); approved fix: send
+SIGTERM from Python, which is in the image.
+
+=== 1. signal and restart counters (kubectl on the node via SSM)
+20:41:10 UTC before: dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv 1/1 restarts=0;dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp 1/1 restarts=0;
+20:41:11 UTC kubectl exec dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv -c app -- python -c 'import os, signal; os.kill(1, signal.SIGTERM)'   (ONE of 2 replicas)
+20:41:21 UTC: dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv 1/1 restarts=1;dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp 1/1 restarts=0;
+20:41:31 UTC: dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv 1/1 restarts=1;dv-aibol-amantai-8254-app-56bbbc58b8-clk5f 0/1 restarts=0;dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp 1/1 restarts=0;dv-aibol-amantai-8254-app-56bbbc58b8-wj8k5 0/1 restarts=0;
+20:41:41 UTC: dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv 1/1 restarts=1;dv-aibol-amantai-8254-app-56bbbc58b8-clk5f 1/1 restarts=0;dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp 1/1 restarts=0;dv-aibol-amantai-8254-app-56bbbc58b8-wj8k5 1/1 restarts=0;
+20:41:52 UTC: dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv 1/1 restarts=1;dv-aibol-amantai-8254-app-56bbbc58b8-clk5f 1/1 restarts=0;dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp 1/1 restarts=0;dv-aibol-amantai-8254-app-56bbbc58b8-wj8k5 1/1 restarts=0;
+20:42:02 UTC: dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv 1/1 restarts=1;dv-aibol-amantai-8254-app-56bbbc58b8-clk5f 1/1 restarts=0;dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp 1/1 restarts=0;dv-aibol-amantai-8254-app-56bbbc58b8-wj8k5 1/1 restarts=0;
+20:42:12 UTC: dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv 1/1 restarts=1;dv-aibol-amantai-8254-app-56bbbc58b8-clk5f 1/1 restarts=0;dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp 1/1 restarts=0;dv-aibol-amantai-8254-app-56bbbc58b8-wj8k5 1/1 restarts=0;
+[ssm status: Success, remote exit code: 0]
+(The HPA added 2 replicas during the load + restart CPU spike; scaled back later.)
+
+=== 2. alert state (Prometheus API, 2 min after the signal)
+20:43:17 UTC  query: ALERTS{alertstate="firing"}
+firing alerts: 1
+  PodRestarting warning namespace=dv-aibol-amantai-8254 pod=dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv container=app alertstate=firing
+--- /api/v1/alerts (activeAt, value)
+  PodRestarting firing activeAt=2026-12-13T20:41:18.137558544Z value=1.0055299145299146e+00 | container app in pod dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv restarted in the last 10 min
+--- kube_pod_container_status_restarts_total (namespace dv-aibol-amantai-8254, >0)
+  dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv app restarts=1
+[ssm status: Success, remote exit code: 0]
+
+=== 3. k6 during the crash (ops/load.sh rollout, DURATION=3m RATE=20)
+    answered_by_version{version:0.1.0}
+    ✓ 'count>=0' count=3587
+    ✗ 'rate==1' rate=99.59%
+    http_req_failed
+    ✗ 'rate==0' rate=0.40%
+    checks_total.......: 7200   40.861801/s
+    checks_succeeded...: 99.59% 7171 out of 7200
+    checks_failed......: 0.40%  29 out of 7200
+    answered_by_version............: 3587   20.357122/s
+    http_req_duration..............: avg=201.41ms min=62.84µs med=202.64ms max=872.27ms p(90)=207.9ms  p(95)=210.45ms
+    http_req_failed................: 0.40%  29 out of 7200
+    http_reqs......................: 7200   40.861801/s
+    iteration_duration.............: avg=409.35ms min=379.1ms med=406.56ms max=1.11s    p(90)=416.17ms p(95)=422.32ms
+time="2026-12-13T20:43:12Z" level=error msg="thresholds on metrics 'checks, http_req_failed' have been crossed"
+k6 exit=99
+
+=== Result
+- PodRestarting fired (activeAt 20:41:18 UTC, 7 s after the signal); kube_pod_container_status_restarts_total = 1 for that pod.
+- k6: 29 of 7200 requests failed (0.40 %); the run has no per-request timeline, the cause below is the likely one. A process that dies
+  abruptly skips the preStop hook (it runs only when the kubelet stops a pod), so Traefik sent requests to the dying pod
+  until the readiness probe removed it from the endpoints. The failures were at the proxy (no 5xx in the app metrics),
+  which is why AppHigh5xxRate did not fire. Planned rollouts (evidence 31, 32) had 0 failed requests.
+- MySQL and the other replica unaffected; no secret in this output.

@@ -1,0 +1,52 @@
+# mysqld-exporter in the APP namespace: the MySQL NetworkPolicy admits only pods labelled
+# dv-aibol-amantai-8254/mysql-client from this namespace. Connects as app_ro (SELECT on career_fair only;
+# enough for mysql_up and global status). Limitation (ADR 0006): no dedicated `exporter` account,
+# to avoid a new Secrets Manager secret in this session. The password comes from the K8s Secret
+# synced from Secrets Manager (key app-ro-password only), never from a file in git.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dv-aibol-amantai-8254-mysqld-exporter
+  namespace: dv-aibol-amantai-8254
+  labels: {app.kubernetes.io/name: dv-aibol-amantai-8254-mysqld-exporter, app.kubernetes.io/part-of: dv-aibol-amantai-8254}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: dv-aibol-amantai-8254-mysqld-exporter}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dv-aibol-amantai-8254-mysqld-exporter
+        dv-aibol-amantai-8254/mysql-client: "true"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: mysqld-exporter
+          image: prom/mysqld-exporter:v0.21.0
+          args:
+            - --mysqld.address=dv-aibol-amantai-8254-mysql:3306
+            - --mysqld.username=app_ro
+            - --no-collect.slave_status
+            - --no-collect.info_schema.innodb_cmp
+            - --no-collect.info_schema.innodb_cmpmem
+            - --no-collect.info_schema.query_response_time
+          env:
+            - name: MYSQLD_EXPORTER_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: dv-aibol-amantai-8254-mysql, key: app-ro-password}
+          ports:
+            - {name: metrics, containerPort: 9104}
+          readinessProbe:
+            httpGet: {path: /, port: metrics}
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {cpu: 200m, memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}

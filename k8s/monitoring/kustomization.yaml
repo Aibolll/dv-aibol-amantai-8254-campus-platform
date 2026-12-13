@@ -1,0 +1,23 @@
+# Monitoring of dv-aibol-amantai-8254 (ADR 0006). Applied with: ops/k8s_apply.sh k8s/monitoring
+# Resources carry their own namespace (monitoring, node-exporter, app) - no namespace override here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: dv-aibol-amantai-8254
+    includeSelectors: false
+resources:
+  - namespaces.yaml
+  - prometheus.yaml
+  - kube-state-metrics.yaml
+  - node-exporter.yaml
+  - mysqld-exporter.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: dv-aibol-amantai-8254-prometheus-config
+    namespace: dv-aibol-amantai-8254-monitoring
+    files: [prometheus.yml]
+  - name: dv-aibol-amantai-8254-prometheus-rules
+    namespace: dv-aibol-amantai-8254-monitoring
+    files: [alert-rules.yml]
