@@ -1,21 +1,33 @@
-$ foreach ($p in 3306,6443,22,80) { TCP connect from student laptop to node public IP <ip>:$p, timeout 5 s } ; docker run mysql:8.4.6 mysql -h <ip> -P 3306 ; k3s kubectl get svc (node, SSM) ; aws ec2 describe-security-groups
-2026-12-13 16:37:21 UTC
-RE-CAPTURE with MySQL 8.4.6 RUNNING in the cluster (pod dv-aibol-amantai-8254-mysql-0, first capture 13:58 UTC was before MySQL existed)
-laptop public IP: (not shown)
+$ terraform apply tfplan (remove intra-VPC SG rule, tag main route table) ; foreach ($p in 80,443,3306,6443,22) { TCP connect laptop -> node public IP } ; aws ec2 describe-security-groups / describe-route-tables
+2026-12-13 16:49:43 UTC
+RE-CAPTURE #3 after network hardening (terraform apply 16:47 UTC: 1 added = main RT adopted for its tag, 1 destroyed = intra-VPC rule; follow-up plan: No changes).
+MySQL 8.4.6 is running in the cluster (pod dv-aibol-amantai-8254-mysql-0). laptop public IP: (not shown)
 
 ## 1. TCP from the student laptop (internet) to the node public IP
 node public IP (re-read now): 34.229.227.252
-port 3306  -> FAILED: no answer within 5 s (filtered by security group)  [5034 ms]
-port 6443  -> FAILED: no answer within 5 s (filtered by security group)  [5011 ms]
-port 22  -> FAILED: no answer within 5 s (filtered by security group)  [5000 ms]
-port 80  -> CONNECTED (port open)  [281 ms]
+port 80 -> CONNECTED (port open)  [198 ms]
+port 443 -> CONNECTED (port open)  [194 ms]
+port 3306 -> FAILED: no answer within 5 s (filtered by security group)  [5012 ms]
+port 6443 -> FAILED: no answer within 5 s (filtered by security group)  [5009 ms]
+port 22 -> FAILED: no answer within 5 s (filtered by security group)  [5007 ms]
 
-## 2. real MySQL client from the laptop
-$ docker run --rm mysql:8.4.6 mysql --connect-timeout=8 -h 34.229.227.252 -P 3306 -u app_ro -e "SELECT 1"   (no password sent: the TCP connection never opens)
+## 2. inbound rules of ALL security groups in vpc-02f4aa99c00b1ea77 (protocol, from, to, source)
+default:
+  (no inbound rules)
+dv-aibol-amantai-8254-sg-k3s-node:
+  tcp     80-80    from 0.0.0.0/0
+  tcp    443-443   from 0.0.0.0/0
+
+-> only 80 and 443 (Traefik). No rule for 3306, 6443 or 22, no intra-VPC rule (removed).
+
+## 3. VPC main route table (tagged by aws_default_route_table, attached to no subnet)
+id=rtb-075b85ae748368838  Name=dv-aibol-amantai-8254-rt-main  subnet associations=0  routes=[['10.148.0.0/16', 'local']]
+
+## 4. MySQL from the laptop (earlier capture 16:37 UTC, unchanged path)
+$ docker run --rm mysql:8.4.6 mysql --connect-timeout=8 -h 34.229.227.252 -P 3306 -u app_ro -e "SELECT 1"
 ERROR 2003 (HY000): Can't connect to MySQL server on '34.229.227.252:3306' (110)
-[exit code: 1]
 
-## 3. inside the cluster: MySQL only behind ClusterIP, no NodePort/LoadBalancer/hostPort, nothing on the host network
+## 4b. inside the cluster (16:37 UTC): MySQL only behind ClusterIP, no NodePort/LoadBalancer/hostPort, nothing on host :3306
 NAME                                   TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE   SELECTOR
 dv-aibol-amantai-8254-mysql            ClusterIP   10.43.120.78   <none>        3306/TCP   11m   app.kubernetes.io/name=dv-aibol-amantai-8254-mysql
 dv-aibol-amantai-8254-mysql-headless   ClusterIP   None           <none>        3306/TCP   11m   app.kubernetes.io/name=dv-aibol-amantai-8254-mysql
@@ -32,11 +44,16 @@ dv-aibol-amantai-8254-mysql-init-drnck hostNetwork= hostPorts=
 
 [ssm status: Success, remote exit code: 0]
 
-## 4. all inbound rules of all security groups in vpc-02f4aa99c00b1ea77 (protocol, from, to, source)
-tcp	80	80	0.0.0.0/0
--1	None	None	10.148.0.0/16
-tcp	443	443	0.0.0.0/0
+## 5. node health after apply (ops/node_exec.sh) and SSM agent
+NAME                               STATUS   ROLES           AGE     VERSION        INTERNAL-IP    EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION           CONTAINER-RUNTIME
+dv-aibol-amantai-8254-k3s-server   Ready    control-plane   3h27m   v1.36.7+k3s1   10.148.1.223   <none>        Ubuntu 24.04.5 LTS   7.0.0-1021-aws (amd64)   containerd://2.3.7-k3s1.36
 
-No rule for 3306 from the internet. Note: the intra-VPC rule (-1 = all protocols from 10.148.0.0/16, for a future 2nd node)
-also covers 3306 from INSIDE the VPC; nothing listens on 3306 on the host (section 3), MySQL exists only in the pod network.
-Planned hardening (needs terraform apply approval): narrow it to the k3s node-to-node ports or remove it.
+NAME                            READY   STATUS    RESTARTS   AGE
+dv-aibol-amantai-8254-mysql-0   1/1     Running   0          23m
+all pods Running/Completed
+
+[ssm status: Success, remote exit code: 0]
+SSM: i-03dcb2a55ca51ff6e PingStatus=Online agent=3.3.4793.0
+
+## 6. terraform plan after apply
+No changes. Your infrastructure matches the configuration.

@@ -33,7 +33,7 @@ Rules:
 | 19 | `19-iac-terraform-plan-clean.txt` | `terraform plan -detailed-exitcode` after apply: No changes, exit 0 | 13 | done |
 | 20 | `20-network-vpc-subnets-routes.txt` | VPC 10.148.0.0/16, public 10.148.1.0/24 / private 10.148.2.0/24 (no auto public IP), rt-public: local + 0.0.0.0/0→IGW, rt-private: local only, 0 NAT gateways | 4 | done (note: VPC main RT has no Name tag, see open TODO 4) |
 | 21 | `21-network-security-groups.txt` | SG rules: 80/443 from 0.0.0.0/0, all from 10.148.0.0/16, egress all; 0 rules for 3306/22/6443; default SG 0/0 rules | 4 | done |
-| 22 | `22-network-mysql-unreachable.txt` | from the laptop to node public IP: 3306, 6443, 22 → no answer (filtered), 80 → connected | 4 | done (re-captured 16:37 UTC with MySQL running: + mysql client ERROR 2003, ClusterIP only, nothing on host 3306) |
+| 22 | `22-network-mysql-unreachable.txt` | from the laptop to node public IP: 3306, 6443, 22 → no answer (filtered), 80 → connected | 4 | done (re-captured 16:49 UTC after hardening: SG only 80/443, main RT tagged, node healthy) |
 | 23 | `23-network-node-identity-no-keys.txt` | on node via SSM: sts = assumed-role/LabRole, LabInstanceProfile via IMDSv2, IMDSv1 → 401, no credential files, 0 AWS_* key vars | 4, 8 | done |
 | 24 | `24-docker-image-size-and-user.txt` | image 399 MB (was 487 MB with unused SDKs), `id` = uid=10001(app), User 10001:10001, /app read-only for the app user, only pymysql+boto3 SDKs | 5 | done |
 | 25 | `25-docker-history-clean.txt` | `docker history --no-trunc` + image env: no secrets (only build args APP_VERSION/GIT_SHA; GPG_KEY = public fingerprint from the python base image) | 5, 8 | done |
@@ -75,7 +75,7 @@ Rules:
 | 61 | `61-ci-pr4-actions-runs-green.png` | Actions list: PR #4 (security gates) runs green, history of green runs | 9, 12 | done |
 | 62 | `62-secrets-gitleaks-pre-terraform.txt` | gitleaks before the Terraform PR: full history (16 commits) + staged index, no leaks | 8, 9 | done |
 | 63 | `63-network-vpc-resource-map.png` | AWS console VPC → `dv-aibol-amantai-8254-vpc` → Resource map: 2 subnets, route tables, IGW | 4 | done |
-| 64 | `64-network-sg-inbound-rules.png` | `dv-aibol-amantai-8254-sg-k3s-node` inbound: 443, 80 from 0.0.0.0/0, all from 10.148.0.0/16; no 22, no 3306 | 4 | done |
+| 64 | `64-network-sg-inbound-rules.png` | `dv-aibol-amantai-8254-sg-k3s-node` inbound: only 443 and 80 from 0.0.0.0/0 (intra-VPC rule removed 16:47 UTC); no 22, no 3306 | 4 | screenshot needed from student (re-take: old one shows the removed rule) |
 | 65 | `65-network-ec2-instance-role.png` | `dv-aibol-amantai-8254-k3s-server`: t3.medium, IAM role LabRole, IMDSv2 Required, private 10.148.1.223, 3/3 checks | 4, 8 | done |
 | 66 | `66-db-s3-lifecycle-rule.png` | S3 lifecycle rule `dv-aibol-amantai-8254-expire-backups-30d`: entire bucket, expire day 30, noncurrent day 30 | 7 | done |
 | 67 | `67-secrets-manager-names.png` | Secrets Manager list: 6 `dv-aibol-amantai-8254/*` names, values not shown | 8 | done |
@@ -89,10 +89,11 @@ Rules:
 
 ## Screenshots the student must take (Claude cannot)
 
-Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72.
+Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 65, 66, 67, 69, 70, 72.
 
 | # | File | When | Where / how |
 |---|---|---|---|
+| 64 | `64-network-sg-inbound-rules.png` | now (re-take, overwrite the old file) | EC2 → Security Groups → `dv-aibol-amantai-8254-sg-k3s-node` → Inbound rules: only HTTP 80 and HTTPS 443 from 0.0.0.0/0 |
 | 44 | `44-monitoring-prometheus-targets.png` | monitoring module | Prometheus → Status → Targets |
 | 45 | `45-monitoring-grafana-dashboard.png` | monitoring module | Grafana → dashboard Career Fair Booths |
 | 47 | `47-monitoring-alert-firing.png` | monitoring module | Prometheus/Grafana alerts, one Firing |
@@ -109,7 +110,7 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | 1 | 1 Architecture | Mermaid diagram (public/private marked), components, request flow | k8s manifests |
 | 2 | 2 Linux operations | `ops/backup.sh`, `ops/restore.sh`, `ops/healthcheck.sh`, CronJob, user-data bootstrap, troubleshooting (evidence 53) | MySQL module |
 | 3 | 3 Git workflow | ≥ 8 merged PRs (07), tags v0.1.0 / v0.2.0 / v1.0.0 + Releases + `CHANGELOG.md` (08), tag `final`, issues list (06) | more modules |
-| 4 | 4 Cloud and network | tag the VPC main route table (`aws_default_route_table`); narrow the intra-VPC SG rule (all from 10.148.0.0/16 also covers 3306 inside the VPC). Both need apply approval | student "yes" |
+| 4 | 4 Cloud and network | done (main RT tagged, intra-VPC rule removed 16:47 UTC, 22 re-captured); only screenshot 64 to re-take | student |
 | 5 | 5 Docker and registry | done (24, 25, 26, 69, 71, 72) | — |
 | 6 | 6 Orchestration | manifests written and validated (73); deploy + evidence 28–32 (27 done) | MySQL + secrets modules |
 | 7 | 7 Database | deployed, 33–37 done; backup CronJob 38, restore 40 | backup module |

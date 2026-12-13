@@ -67,3 +67,11 @@ resource "aws_default_security_group" "default" {
   vpc_id = aws_vpc.main.id
   tags   = { Name = "${var.prefix}-default-sg-locked" }
 }
+
+# The main route table AWS creates with the VPC. Adopted only to give it a Name tag
+# (every resource carries the prefix). Subnets use the explicit tables above, so this one
+# is attached to nothing. No route blocks = Terraform leaves its routes (local only) as they are.
+resource "aws_default_route_table" "main" {
+  default_route_table_id = aws_vpc.main.default_route_table_id
+  tags                   = { Name = "${var.prefix}-rt-main" }
+}
