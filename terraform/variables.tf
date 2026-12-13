@@ -121,6 +121,7 @@ variable "secret_names" {
     "mysql-admin-password",
     "mysql-app-rw-password",
     "mysql-app-ro-password",
+    "mysql-backup-password",
     "app-secret-key",
     "grafana-admin-password",
   ]
