@@ -1,0 +1,52 @@
+ops/backup.sh  # kubectl create job --from=cronjob/dv-aibol-amantai-8254-mysql-backup, then aws s3api list-objects-v2 / head-object --checksum-mode ENABLED
+2026-12-13 19:26:05 UTC
+
+=== 1. ops/backup.sh (manual run of the CronJob; dump as account 'backup', read-only)
+job.batch/dv-aibol-amantai-8254-mysql-backup-manual-20261213192609 created
+--- dump:
+dump ok: 886 bytes gzip, booths rows=1, server mysql 8.4.6
+--- upload:
+uploaded s3://dv-aibol-amantai-8254-backups-633116844163/mysql/career_fair/2026/12/13/dv-aibol-amantai-8254-career_fair-20261213T192627Z.sql.gz
+size=886 bytes sha256=59f44427ab7b17b8246d73720d204d9c0a40dd5af7700fbe2478f1ba6c3dccf0 rows_booths=1 mysql=8.4.6
+backup job dv-aibol-amantai-8254-mysql-backup-manual-20261213192609: Complete
+[ssm status: Success, remote exit code: 0]
+
+=== 2. CronJob, jobs, backup pod security (kubectl on the node via SSM)
+NAME                                 SCHEDULE     TIMEZONE   CONCURRENCY   STARTING_DEADLINE_S
+dv-aibol-amantai-8254-mysql-backup   53 4 * * *   Etc/UTC    Forbid        3600
+dv-aibol-amantai-8254-mysql-backup-manual-20261213192609 Complete 1/1 21s
+pod: dv-aibol-amantai-8254-mysql-backup-manual-20261213192609-nfcrh
+label mysql-client: true
+runAsNonRoot: true  seccomp: RuntimeDefault
+init image: mysql:8.4.13.1  main image: 633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.0
+PSA enforce: restricted
+[ssm status: Success, remote exit code: 0]
+
+=== 3. aws s3api list-objects-v2 --bucket dv-aibol-amantai-8254-backups-633116844163 --prefix mysql/career_fair/  (names, size, date)
+------------------------------------------------------------------------------------------------------------
+|                                               ListObjectsV2                                              |
++--------------+-------------------------------------------------------------------------------------------+
+|  Key         |  mysql/career_fair/2026/12/13/dv-aibol-amantai-8254-career_fair-20261213T192627Z.sql.gz   |
+|  LastModified|  2026-12-13T19:26:29+00:00                                                                |
+|  Size        |  886                                                                                      |
++--------------+-------------------------------------------------------------------------------------------+
+
+=== 4. aws s3api head-object --checksum-mode ENABLED  (no object content downloaded)
+{
+    "ContentLength": 886,
+    "ContentType": "application/gzip",
+    "ServerSideEncryption": "AES256",
+    "ChecksumSHA256": "WfREJ6t7F7gkbXNyDSBNnApA3Vr3cA++JHjxumw9zPA=",
+    "VersionId": "80KlIE.bi38z6Bn4.4QzM_B_e.dTO9OY",
+    "Metadata": {
+        "sha256": "59f44427ab7b17b8246d73720d204d9c0a40dd5af7700fbe2478f1ba6c3dccf0",
+        "mysql-version": "8.4.6",
+        "rows-booths": "1"
+    }
+}
+ChecksumSHA256 base64 -> hex: 59f44427ab7b17b8246d73720d204d9c0a40dd5af7700fbe2478f1ba6c3dccf0
+
+=== Result
+- SHA-256 identical in job log, object metadata and the S3-computed checksum (59f44427...3dccf0)
+- encryption SSE-S3 (AES256), versioning on (VersionId), lifecycle 30 days on the bucket (evidence 39)
+- schedule 53 4 * * * Etc/UTC (variant); no password, key or token in this output

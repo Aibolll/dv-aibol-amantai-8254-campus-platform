@@ -16,16 +16,16 @@ Evidence files are in `docs/evidence/` (flat folder, `NN-<section>-<description>
 | theme | Career fair booths | `README.md` (title), `app/config.py` (APP_NAME default), `app/db.py` (`Booth` model, table `booths`), `app/main.py` (`/api/booths`, `booths_total`), `.env.example`, `tests/test_app.py` |
 | resource_prefix | `dv-aibol-amantai-8254` | `compose.yaml` (project/image name), `deploy/local/*`, `terraform/variables.tf` (`prefix`) → every AWS name/`Name` tag (VPC, subnets, RTs, SG, EC2, EBS, ECR, S3, Secrets Manager), _TODO: k8s/_ |
 | vpc_cidr | `10.148.0.0/16` | `terraform/variables.tf` (`vpc_cidr`, subnets `10.148.1.0/24` public, `10.148.2.0/24` private), `terraform/network.tf` |
-| db_engine | mysql | `compose.yaml` (mysql:8.4.6), `.env.example` (DB_URL), _TODO: k8s/ StatefulSet, sql/roles.mysql.sql_ |
+| db_engine | mysql | `compose.yaml` (mysql:8.4.6), `.env.example` (DB_URL), `k8s/mysql/statefulset.yaml` (self-hosted MySQL 8.4.6 + PVC), `sql/roles.mysql.sql` |
 | clickhouse_required | no | ClickHouse removed from `compose.yaml` |
 | cluster | k3s-1-node | `terraform/compute.tf` (one `aws_instance`), `terraform/user_data.sh.tftpl` (k3s server), `docs/adr/0001-single-node-k3s-on-ec2.md` |
 | logging_stack | loki-alloy | _TODO_ |
 | password_min_length | 16 | `.env.example`, `app/security.py` (DEFAULT_MIN_LENGTH=16), `app/config.py` (default 16), `ops/check_password_policy.sh` + CI job `password-policy`, `tests/test_app.py`, _TODO: MySQL validate_password_ |
 | password_require_symbol | no | `app/security.py` (DEFAULT_REQUIRE_SYMBOL=False), `app/config.py` (PASSWORD_REQUIRE_SYMBOL=false), CI job `password-policy`, _TODO: MySQL validate_password.special_char_count=0_ |
-| hpa_cpu_target | 60 | _TODO: k8s/ HPA_ |
+| hpa_cpu_target | 60 | `k8s/app/hpa.yaml` (`averageUtilization: 60`), evidence 30 |
 | alert_error_rate_pct | 5 | _TODO: Prometheus rules_ |
 | alert_p95_ms | 600 | _TODO: Prometheus rules_ |
-| backup_cron_utc | `53 4 * * *` | _TODO: k8s/ CronJob_ |
+| backup_cron_utc | `53 4 * * *` | `k8s/backup/cronjob.yaml` (`schedule: "53 4 * * *"`, `timeZone: Etc/UTC`), ADR 0004, evidence 38 |
 | backup_retention_days | 30 | `terraform/variables.tf` (`backup_retention_days`), `terraform/registry_storage.tf` (S3 lifecycle expiration + noncurrent expiration 30 days) |
 
 Evidence: `03-docker-compose-booths-api.txt`.
@@ -51,7 +51,7 @@ _TODO: Mermaid diagram (public/private marked), components, request flow._
 **Scheduled backup:** Kubernetes CronJob `53 4 * * *` with `timeZone: Etc/UTC` (`k8s/backup/cronjob.yaml`, section 7).
 **Troubleshooting:** README section "Troubleshooting (app is down)" (symptom → commands → what to look for).
 
-_TODO: evidence 38, 40, 53 (backup run, restore test, scripts and healthcheck output) after the cluster step._
+**Evidence:** `53-ops-scripts-run.txt`. It shows `ops/healthcheck.sh` with 11 checks OK, 0 FAIL and exit 0. Wrong arguments give exit 64. `restore.sh --to-production` without `--confirm-overwrite` gives exit 2 before any call to the cluster. The production restore mode was never run on real data.
 
 ## 3. Git workflow
 **Flow.** Every change starts as a GitHub Issue, is done on its own branch (`feat/…`, `ci/…`, `fix/…`, `docs/…`), goes through a Pull Request with CI, and is squash-merged into `main` on GitHub. Commit messages follow Conventional Commits (`feat:`, `fix:`, `ci:`, `docs:`, `chore:`).
@@ -231,13 +231,31 @@ Pre-deploy test (local Docker, network 10.42.0.0/16, throwaway passwords): polic
 
 Evidence queries ran from a temporary client pod (`mysql-client` label, passwords via `/dev/fd`), deleted afterwards.
 
-**Backup and restore** (ADR `docs/adr/0004-mysql-backup-strategy.md`), files written and tested locally, cluster step pending:
+**Backup and restore** (ADR `docs/adr/0004-mysql-backup-strategy.md`), deployed 2026-12-13 19:24 UTC, backup and restore test run on the cluster:
 - CronJob `dv-aibol-amantai-8254-mysql-backup`: `schedule: "53 4 * * *"`, `timeZone: Etc/UTC`, `concurrencyPolicy: Forbid`, `startingDeadlineSeconds: 3600`. Init `mysql:8.4.13.1` runs `mysqldump --single-transaction --no-tablespaces` as **`backup`** (`SELECT, SHOW VIEW, TRIGGER` only) → `gzip -6`; the app image uploads with boto3 and the node role (IMDSv2) to `s3://dv-aibol-amantai-8254-backups-633116844163/mysql/career_fair/YYYY/MM/DD/dv-aibol-amantai-8254-career_fair-<UTC>.sql.gz` with a SHA-256 checksum. Lifecycle 30 days on the bucket (evidence 39). PSA restricted, label `mysql-client` (NetworkPolicy).
 - Restore test `ops/restore.sh --verify latest`: temporary MySQL in pod `dv-aibol-amantai-8254-restore-test` (emptyDir, random root password made in the pod, no Service, NetworkPolicy without ingress, PSA restricted, reads production only as `app_ro`).
 - Local pre-test (Docker, network 10.42.0.0/16, throwaway passwords): dump as `backup` ok (2 rows, 863 B gzip); restore: 2 rows, `CHECKSUM TABLE` equal to production, delete → 0, restore again → 2, checksum identical; wrong row count → `RESULT: FAIL`, exit 1. Server dry run on the node: CronJob, NetworkPolicy and restore pod accepted under Pod Security `restricted`, nothing created.
 - Image risk: `mysql:8.4.13.1` 28 HIGH (accepted in ADR 0004) vs 183 in `mysql:8.4.6`; server upgrade planned separately.
 
-_TODO: terraform apply of the backup secret, cluster step, evidence 38 (backup run + S3 object) and 40 (restore test)._
+**Cluster run (2026-12-13 UTC):**
+
+| Step | Result | Evidence |
+|---|---|---|
+| Secret `mysql-backup-password` | Terraform plan: 3 to add, 0 change, 0 destroy; after apply: plan No changes; `sync_secrets.sh` printed lengths only | REPORT §8 |
+| init Job re-run | account `backup` created (`SELECT, SHOW VIEW, TRIGGER`); MySQL not restarted (revision `87cf5b78`, 0 restarts); PVC untouched | grants printed by the init Job (same format as `34-db-roles-grants.txt`) |
+| `ops/backup.sh` | Job Complete in 21 s; 886 B gzip; 1 row; server 8.4.6; object `mysql/career_fair/2026/12/13/dv-aibol-amantai-8254-career_fair-20261213T192627Z.sql.gz` | `38-db-backup-cronjob-s3.txt`, `78-db-s3-backup-object.png` |
+| restore test | `ops/restore.sh --verify latest` (details below) | `40-db-restore-before-after.txt` |
+| production after the test | unchanged: 1 row, checksum 2676216972, no restart | `53-ops-scripts-run.txt` §3 |
+
+Details of the backup run:
+- the SHA-256 of the dump, `59f44427…3dccf0`, is the same in the job log, the object metadata and the checksum S3 computed itself;
+- encryption is SSE-S3 (AES256) and the object has a VersionId.
+
+Details of the restore test:
+- the restore pod checked the SHA-256 before loading;
+- the restored table has 1 row (max_id 2) and checksum 2676216972, the same as production read as `app_ro`;
+- deleting every row in the temporary copy left 0 rows; restoring again brought back 1 row with the same checksum;
+- the temporary pod was deleted afterwards.
 
 ## 8. Secret management
 **Store:** AWS Secrets Manager, 7 secrets `dv-aibol-amantai-8254/{mysql-root,mysql-admin,mysql-app-rw,mysql-app-ro,mysql-backup}-password`, `app-secret-key`, `grafana-admin-password` (`terraform/secrets.tf`: `random_password`, 24/48 chars, values never in outputs; evidence `41-secrets-manager-list.txt`, names only).

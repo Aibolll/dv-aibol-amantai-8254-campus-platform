@@ -1,0 +1,72 @@
+ops/restore.sh --verify latest   # then: kubectl get pod dv-aibol-amantai-8254-restore-test; SELECT COUNT(*), CHECKSUM TABLE on production
+2026-12-13 19:32:10 UTC
+
+What happens: pod dv-aibol-amantai-8254-restore-test (PSA restricted, label mysql-client, NetworkPolicy without ingress)
+downloads the newest backup from S3 with the node role, checks SHA-256, starts a TEMPORARY MySQL 8.4.13.1 on an
+emptyDir (random root password generated in the pod, never printed), loads the dump into career_fair_restore,
+compares it with production read as app_ro (SELECT only), deletes all rows in the copy (simulated loss),
+restores again and compares. Production is never written. The pod is deleted at the end.
+
+=== 1. ops/restore.sh --verify latest
+--- fetch:
+fetched s3://dv-aibol-amantai-8254-backups-633116844163/mysql/career_fair/2026/12/13/dv-aibol-amantai-8254-career_fair-20261213T192627Z.sql.gz (886 bytes), sha256 verified: 59f44427ab7b17b8246d73720d204d9c0a40dd5af7700fbe2478f1ba6c3dccf0
+backup: mysql/career_fair/2026/12/13/dv-aibol-amantai-8254-career_fair-20261213T192627Z.sql.gz  sha256: 59f44427ab7b17b8246d73720d204d9c0a40dd5af7700fbe2478f1ba6c3dccf0  booths rows recorded at backup time: 1
+## 1. load into the TEMPORARY database career_fair_restore (temporary MySQL in this pod)
++---------------+--------+
+| rows_restored | max_id |
++---------------+--------+
+|             1 |      2 |
++---------------+--------+
++----------------------------+------------+
+| Table                      | Checksum   |
++----------------------------+------------+
+| career_fair_restore.booths | 2676216972 |
++----------------------------+------------+
+## production career_fair, read-only as app_ro (not modified)
++----------------+-----------------+--------+
+| reader         | rows_production | max_id |
++----------------+-----------------+--------+
+| app_ro@10.42.% |               1 |      2 |
++----------------+-----------------+--------+
++--------------------+------------+
+| Table              | Checksum   |
++--------------------+------------+
+| career_fair.booths | 2676216972 |
++--------------------+------------+
+checksum copy == production: data identical
+## 2. simulate data loss in the TEMPORARY copy
++-------------------+
+| rows_after_delete |
++-------------------+
+|                 0 |
++-------------------+
+## 3. restore again from the same backup
++--------------------+
+| rows_after_restore |
++--------------------+
+|                  1 |
++--------------------+
++----+---------------+--------------+
+| id | company       | booth_number |
++----+---------------+--------------+
+|  2 | Acme Robotics | B12          |
++----+---------------+--------------+
+RESULT: OK: backup restored, 1 rows back after the simulated loss, checksum 2676216972 identical
+[ssm status: Success, remote exit code: 0]
+
+=== 2. after the script (kubectl on the node via SSM)
+restore-test pod after the script:
+pods "dv-aibol-amantai-8254-restore-test" not found
+production after the test (SELECT only, root over the local socket of mysql-0; password from the mounted Secret, not printed):
+rows=1 max_id=2
+career_fair.booths	2676216972
+career_fair
+mysql-0 restarts / age:
+0 3h8m
+[ssm status: Success, remote exit code: 0]
+
+=== Result
+- before (backup + production): 1 row, max_id 2, CHECKSUM 2676216972
+- after simulated loss in the copy: 0 rows; after restore: 1 row (id 2 Acme Robotics B12), CHECKSUM 2676216972 identical
+- production unchanged (same rows and checksum), only database career_fair exists, mysql-0 not restarted
+- temporary pod deleted; no password, key or token in this output

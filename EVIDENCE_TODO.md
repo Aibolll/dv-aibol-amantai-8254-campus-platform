@@ -49,9 +49,9 @@ Rules:
 | 35 | `35-db-app_ro-insert-denied.txt` | app_ro INSERT → ERROR 1142 | 7 | done |
 | 36 | `36-db-app_rw-drop-denied.txt` | app_rw DROP TABLE → ERROR 1142 | 7 | done |
 | 37 | `37-db-weak-password-rejected.txt` | validate_password (length 16, special 0) rejects a weak password | 7 | done |
-| 38 | `38-db-backup-cronjob-s3.txt` | CronJob `53 4 * * *`, a job run, object in S3 | 7 | todo |
+| 38 | `38-db-backup-cronjob-s3.txt` | CronJob `53 4 * * *`, a job run, object in S3 | 7 | done |
 | 39 | `39-db-s3-lifecycle.txt` | S3 lifecycle 30 days (current + noncurrent), versioning, AES256, public access block, ownership, TLS-only policy, tags | 7, 13 | done |
-| 40 | `40-db-restore-before-after.txt` | data deleted → restore from latest backup → data back | 7 | todo |
+| 40 | `40-db-restore-before-after.txt` | data deleted → restore from latest backup → data back | 7 | done |
 | 41 | `41-secrets-manager-list.txt` | secret names in Secrets Manager (values never shown) | 8 | done |
 | 42 | `42-secrets-k8s-synced.txt` | Kubernetes Secret created by sync (keys only, values masked) | 8 | done |
 | 43 | `43-secrets-rotation-demo.txt` | password rotated → reaches the app → `/readyz` still 200 | 8 | todo |
@@ -64,7 +64,7 @@ Rules:
 | 50 | `50-logging-loki-retention.txt` | Loki retention config (7 days) | 11 | todo |
 | 51 | `51-ci-main-deploy-run.png` | merge to main → build → ECR push → deploy run | 12 | screenshot needed from student |
 | 52 | `52-ci-release-approval.png` | tag v* → prod Environment waiting for approval / approved | 12 | screenshot needed from student |
-| 53 | `53-ops-scripts-run.txt` | `ops/healthcheck.sh` (OK/FAIL per check), `ops/backup.sh`, `ops/restore.sh` usage + refusal exit codes | 2 | todo |
+| 53 | `53-ops-scripts-run.txt` | `ops/healthcheck.sh` (OK/FAIL per check), `ops/backup.sh`, `ops/restore.sh` usage + refusal exit codes | 2 | done |
 | 54 | `54-iac-destroy-reapply.txt` | `terraform destroy` then `apply` again (reproducibility) | 13 | todo |
 | 55 | `55-docs-cost-estimate.png` | AWS Pricing Calculator: EC2 $34.37 + Secrets Manager $2.40 = $36.77/month if running 24/7 | 15 | done |
 | 56 | `56-iac-terraform-destroy-final.txt` | final `terraform destroy` output | 15 | todo |
@@ -89,15 +89,14 @@ Rules:
 | 75 | `75-k8s-ecr-pull-secret-refresh.txt` | systemd timer on the node refreshes Secret `dv-aibol-amantai-8254-ecr` (boot + 6 h), token only as length | 6, 8 | done |
 | 76 | `76-db-test-row-cleanup.txt` | app pods connect as `app_rw` (processlist); test row "Evidence Corp" of 36 deleted as admin, before/after | 7 | done |
 | 77 | `77-k8s-app-browser.png` | browser: `http://<public IP>/info`, version 0.1.0, pod name | 6 | done |
-| 78 | `78-db-s3-backup-object.png` | S3 console → `dv-aibol-amantai-8254-backups-633116844163` → `mysql/career_fair/…` → backup object: size, Server-side encryption, Checksum SHA-256 | 7 | screenshot needed from student (after the backup run) |
+| 78 | `78-db-s3-backup-object.png` | S3 console → `dv-aibol-amantai-8254-backups-633116844163` → `mysql/career_fair/…` → backup object: size, Server-side encryption, Checksum SHA-256 | 7 | done |
 
 ## Screenshots the student must take (Claude cannot)
 
-Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 77.
+Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 77, 78.
 
 | # | File | When | Where / how |
 |---|---|---|---|
-| 78 | `78-db-s3-backup-object.png` | after `ops/backup.sh` (backup module, cluster step) | S3 → bucket `dv-aibol-amantai-8254-backups-633116844163` → `mysql/career_fair/<date>/` → click the `.sql.gz` object: Properties (size, encryption SSE-S3) and Checksums (SHA-256) |
 | 44 | `44-monitoring-prometheus-targets.png` | monitoring module | Prometheus → Status → Targets |
 | 45 | `45-monitoring-grafana-dashboard.png` | monitoring module | Grafana → dashboard Career Fair Booths |
 | 47 | `47-monitoring-alert-firing.png` | monitoring module | Prometheus/Grafana alerts, one Firing |
@@ -112,12 +111,12 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | # | Report § | What is missing | Blocked by |
 |---|---|---|---|
 | 1 | 1 Architecture | Mermaid diagram (public/private marked), components, request flow | k8s manifests |
-| 2 | 2 Linux operations | scripts + CronJob + troubleshooting written (PR backup files); evidence 53 after the cluster step | backup module, cluster step |
+| 2 | 2 Linux operations | done (scripts, CronJob, troubleshooting, 53) | — |
 | 3 | 3 Git workflow | ≥ 8 merged PRs (07), tags v0.1.0 / v0.2.0 / v1.0.0 + Releases + `CHANGELOG.md` (08), tag `final`, issues list (06) | more modules |
 | 4 | 4 Cloud and network | done (main RT tagged, intra-VPC rule removed 16:47 UTC, 22 re-captured); only screenshot 64 to re-take | student |
 | 5 | 5 Docker and registry | done (24, 25, 26, 69, 71, 72) | — |
 | 6 | 6 Orchestration | done (27–32, 73, 75, 77) | — |
-| 7 | 7 Database | deployed, 33–37 done; backup CronJob 38, restore 40 | backup module |
+| 7 | 7 Database | done (33–40, 76, 78); MySQL server upgrade 8.4.6 → 8.4.13.1 optional | — |
 | 8 | 8 Secret management | 41–42 done (sync script); ECR pull-secret refresher, rotation demo 43 | secrets module |
 | 9 | 9 Security CI gates | re-capture 15 with `terraform/` + `k8s/` scanned | k8s manifests |
 | 10 | 10 Monitoring | whole section (evidence 44–47) | monitoring module |
