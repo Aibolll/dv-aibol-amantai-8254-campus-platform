@@ -83,6 +83,26 @@ a file**: `NAME_FILE=/path/to/file` (how Kubernetes Secrets are mounted).
 Cloud credentials are **never** configured here: on AWS the app uses the EC2
 instance profile (`LabInstanceProfile`) through boto3's default chain.
 
+## Troubleshooting (app is down)
+
+Start with the one-shot check (from the laptop, AWS env vars set): it prints OK/FAIL per check and exits with the number of failures.
+
+```bash
+ops/healthcheck.sh
+```
+
+| Symptom | Commands (`ops/node_exec.sh` runs them on the node through SSM) | What to look for |
+|---|---|---|
+| URL does not answer | `aws ec2 describe-instances ...` (new public IP after every lab restart), `curl -i http://<ip>/healthz` | instance stopped, wrong IP |
+| k3s down | `systemctl status k3s`, `journalctl -u k3s -n 100 --no-pager`, `ss -ltnp` | 80/443 (Traefik) listening, 6443 local only, **no 3306** on the host |
+| pods not ready | `k3s kubectl -n dv-aibol-amantai-8254 get pods,events --sort-by=.lastTimestamp`, `describe pod <pod>`, `logs <pod> --previous` | probe failures, OOMKilled, CrashLoopBackOff |
+| `ImagePullBackOff` | `ops/ecr_refresh.sh run`, then `ops/ecr_refresh.sh status` | ECR token older than 12 h |
+| `/readyz` 503 | `curl -s http://<ip>/readyz` | `checks.db` false = MySQL, `checks.storage` false = S3 / instance role |
+| MySQL | `k3s kubectl -n dv-aibol-amantai-8254 logs dv-aibol-amantai-8254-mysql-0`, `exec ... -- mysqladmin ping -h 127.0.0.1` | crash recovery, disk full (`df -h /mnt/k3s-data`) |
+| backup missing | `k3s kubectl -n dv-aibol-amantai-8254 get cronjob,jobs`, `logs job/<job> -c dump`, `-c upload`; `aws s3 ls s3://dv-aibol-amantai-8254-backups-633116844163/mysql/career_fair/ --recursive` | node stopped at 04:53 UTC → `ops/backup.sh` |
+| data lost | `ops/restore.sh --verify latest` (test on a temporary copy), then `ops/restore.sh --to-production <key> --confirm-overwrite` | take `ops/backup.sh` first |
+| bad release | `k3s kubectl -n dv-aibol-amantai-8254 rollout undo deploy/dv-aibol-amantai-8254-app` | `rollout history`, `/info` version |
+
 ## Repository layout
 
 ```

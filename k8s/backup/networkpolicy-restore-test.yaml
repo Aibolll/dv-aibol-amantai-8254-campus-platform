@@ -1,0 +1,15 @@
+# The temporary restore-test MySQL accepts NO incoming connections (ingress: none).
+# Its own outgoing connection to the production MySQL (read-only comparison as app_ro) is allowed
+# by the MySQL NetworkPolicy because the pod carries dv-aibol-amantai-8254/mysql-client: "true".
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dv-aibol-amantai-8254-restore-test
+  labels:
+    app.kubernetes.io/name: dv-aibol-amantai-8254-restore-test
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: dv-aibol-amantai-8254-restore-test
+  policyTypes: ["Ingress"]
+  ingress: []

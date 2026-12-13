@@ -1,0 +1,100 @@
+# TEMPORARY restore-test pod, created and deleted by ops/restore.sh (not part of kustomization).
+# Production MySQL is never written: the dump is loaded into a throw-away MySQL inside this pod
+# (data on an emptyDir, random root password generated in the pod, never printed, root@localhost only).
+# init "fetch": app image downloads the backup from S3 (node role via IMDSv2) and checks SHA-256.
+# "mysql"     : temporary server mysql:8.4.13.1; ops/restore.sh imports the dump and compares
+#               row counts / CHECKSUM TABLE with production, read as app_ro (SELECT only).
+# PSA restricted; label mysql-client = the MySQL NetworkPolicy lets it read production;
+# its own NetworkPolicy (networkpolicy-restore-test.yaml) allows no incoming connections.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: dv-aibol-amantai-8254-restore-test
+  namespace: dv-aibol-amantai-8254
+  labels:
+    app.kubernetes.io/name: dv-aibol-amantai-8254-restore-test
+    app.kubernetes.io/part-of: dv-aibol-amantai-8254
+    dv-aibol-amantai-8254/mysql-client: "true"
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  activeDeadlineSeconds: 1800        # never left running for long
+  imagePullSecrets:
+    - name: dv-aibol-amantai-8254-ecr
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    seccompProfile:
+      type: RuntimeDefault
+  initContainers:
+    - name: fetch
+      image: 633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.0
+      imagePullPolicy: IfNotPresent
+      command: ["python", "/scripts/fetch.py"]
+      env:
+        - {name: BUCKET, value: dv-aibol-amantai-8254-backups-633116844163}
+        - {name: DB_NAME, value: career_fair}
+        - {name: AWS_DEFAULT_REGION, value: us-east-1}
+        - name: RESTORE_KEY
+          value: "latest"   # RESTORE_KEY (replaced by ops/restore.sh)
+      resources:
+        requests: {cpu: 50m, memory: 64Mi}
+        limits: {cpu: 500m, memory: 192Mi}
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: ["ALL"]}
+      volumeMounts:
+        - {name: restore, mountPath: /restore}
+        - {name: temp-root, mountPath: /run/temp-root}
+        - {name: scripts, mountPath: /scripts, readOnly: true}
+        - {name: tmp, mountPath: /tmp}
+  containers:
+    - name: mysql
+      image: mysql:8.4.13.1
+      imagePullPolicy: IfNotPresent
+      args: ["--innodb-buffer-pool-size=64M", "--performance-schema=OFF", "--skip-name-resolve", "--max-connections=10"]
+      env:
+        - {name: MYSQL_ROOT_PASSWORD_FILE, value: /run/temp-root/password}
+        - {name: MYSQL_ROOT_HOST, value: localhost}
+        - {name: MYSQL_DATABASE, value: career_fair_restore}
+      resources:
+        requests: {cpu: 100m, memory: 256Mi}
+        limits: {cpu: "1", memory: 512Mi}
+      readinessProbe:
+        exec:
+          command: ["mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+        periodSeconds: 3
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities: {drop: ["ALL"]}
+      volumeMounts:
+        - {name: restore, mountPath: /restore, readOnly: true}
+        - {name: temp-root, mountPath: /run/temp-root, readOnly: true}
+        - {name: compare, mountPath: /run/secrets/compare, readOnly: true}
+        - {name: data, mountPath: /var/lib/mysql}
+        - {name: run, mountPath: /var/run/mysqld}
+        - {name: files, mountPath: /var/lib/mysql-files}
+        - {name: tmp, mountPath: /tmp}
+  volumes:
+    - {name: restore, emptyDir: {medium: Memory, sizeLimit: 64Mi}}
+    - {name: temp-root, emptyDir: {medium: Memory, sizeLimit: 1Mi}}
+    - {name: data, emptyDir: {sizeLimit: 1Gi}}
+    - {name: run, emptyDir: {}}
+    - {name: files, emptyDir: {sizeLimit: 16Mi}}
+    - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
+    - {name: scripts, configMap: {name: dv-aibol-amantai-8254-backup-scripts}}
+    # Only app_ro (SELECT) for the comparison with production; no admin, no root of production.
+    - name: compare
+      secret:
+        secretName: dv-aibol-amantai-8254-mysql
+        defaultMode: 0440
+        items:
+          - {key: app-ro-password, path: app-ro-password}

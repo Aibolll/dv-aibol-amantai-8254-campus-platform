@@ -4,7 +4,7 @@
 --
 -- Passwords are NOT in this file. The Job reads them from the Kubernetes Secret
 -- (synced from AWS Secrets Manager) and sends them on stdin as hex, before this file:
---   SET @admin_pw = ..., @app_rw_pw = ..., @app_ro_pw = ...;
+--   SET @admin_pw = ..., @app_rw_pw = ..., @app_ro_pw = ..., @backup_pw = ...;
 -- so they never appear in git, in command-line arguments or in logs.
 -- The Job installs component_validate_password first (INSTALL COMPONENT has no IF NOT EXISTS).
 
@@ -38,15 +38,23 @@ PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 SET @s = CONCAT('ALTER USER ''app_ro''@', QUOTE(@host), ' IDENTIFIED BY ', QUOTE(@app_ro_pw));
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
-SET @s = NULL; SET @admin_pw = NULL; SET @app_rw_pw = NULL; SET @app_ro_pw = NULL;
+SET @s = CONCAT('CREATE USER IF NOT EXISTS ''backup''@', QUOTE(@host), ' IDENTIFIED BY ', QUOTE(@backup_pw));
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @s = CONCAT('ALTER USER ''backup''@', QUOTE(@host), ' IDENTIFIED BY ', QUOTE(@backup_pw));
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+SET @s = NULL; SET @admin_pw = NULL; SET @app_rw_pw = NULL; SET @app_ro_pw = NULL; SET @backup_pw = NULL;
 
 -- 3. Privileges, only on the application schema career_fair, never WITH GRANT OPTION.
 --    admin : schema owner, DDL (create/alter/drop tables, indexes, views) + data access for migrations
 --    app_rw: DML only (no CREATE/ALTER/DROP)  -> used by the app
 --    app_ro: SELECT only                      -> Grafana / reporting
+--    backup: SELECT, SHOW VIEW, TRIGGER       -> mysqldump --single-transaction --no-tablespaces
+--            (no write, no PROCESS/RELOAD, no LOCK TABLES needed with --single-transaction)
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES, CREATE VIEW, SHOW VIEW
   ON career_fair.* TO 'admin'@'10.42.%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON career_fair.* TO 'app_rw'@'10.42.%';
 GRANT SELECT ON career_fair.* TO 'app_ro'@'10.42.%';
+GRANT SELECT, SHOW VIEW, TRIGGER ON career_fair.* TO 'backup'@'10.42.%';
 
 FLUSH PRIVILEGES;
