@@ -119,7 +119,20 @@ Known gap: the VPC **main** route table (created automatically by AWS, not assoc
 - Local dev: `compose.yaml` runs the app + MySQL 8.4.6; MySQL port is not published to the host.
 - Evidence: `01-docker-compose-ps.txt`, `02-docker-compose-healthz-readyz.txt`, `03-docker-compose-booths-api.txt`.
 - ECR repository `dv-aibol-amantai-8254-app` (Terraform): **Tag immutability: Immutable**, **Scan on push**, encryption **AES-256**, lifecycle policy **1 rule** (keep last 30 images) — screenshot `69-docker-ecr-repo.png`.
-- _TODO: image size + `id` (24), `docker history` (25), ECR tags git SHA + semver (26)._
+
+**Image `dv-aibol-amantai-8254-app` 0.1.0 (commit `123c5cb7ada9`):**
+
+| Property | Value | Evidence |
+|---|---|---|
+| Build | multi-stage: `build` stage installs deps into `/venv`, runtime stage copies only `/venv` + `app/` (no compilers, no pip cache) | `Dockerfile` |
+| Base | `python:3.12-slim` (Debian 13), `apt-get upgrade` for security fixes | `Dockerfile` |
+| Size | **399 MB** (was 487 MB: unused `psycopg`, `clickhouse-connect`, `google-cloud-storage` removed; variant uses only MySQL + S3) | `24-docker-image-size-and-user.txt` |
+| User | `USER 10001:10001` (numeric, so Kubernetes `runAsNonRoot` can verify it); `id` → `uid=10001(app) gid=10001(app)`; app code not writable | `24-docker-image-size-and-user.txt` |
+| Secrets in image | none: build args are only `APP_VERSION`, `GIT_SHA`; secrets come at runtime via `*_FILE`; `.dockerignore` keeps `.env`, `terraform/`, `*.tfstate*`, keys, `.git`, `docs/` out of the build context (context = 7 entries) | `25-docker-history-clean.txt` |
+| Tags in ECR | `123c5cb7ada9` (git SHA) and `0.1.0` (semver), same digest; **no `latest`**; repository is IMMUTABLE so a tag can never be overwritten | `26-docker-ecr-image-tags.txt`, screenshot `72-docker-ecr-images.png` |
+| Vulnerabilities | Trivy 0.77.0 HIGH/CRITICAL with `--ignore-unfixed`: **0** (exit 0). ECR basic scan on push: 5 HIGH / 2 MEDIUM, all in Debian base packages (`util-linux`, `perl`, `dpkg`) **with no fixed version released**; they are picked up by `apt-get upgrade` on the next rebuild once Debian ships a fix | `71-docker-trivy-image-0.1.0.txt`, `26-docker-ecr-image-tags.txt` |
+
+Push: `aws ecr get-login-password | docker login --password-stdin` (student's short-lived lab credentials; the token is never printed), then `docker push` of both tags. In CI (module 7) the same steps run on merge to `main`.
 
 ## 6. Orchestration (k3s)
 **Cluster:** one k3s server on EC2 (`dv-aibol-amantai-8254-k3s-server`, t3.medium, private IP 10.148.1.223), k3s `v1.36.7+k3s1`, containerd 2.3.7, Ubuntu 24.04.5; status **Ready**; system pods (CoreDNS, Traefik, local-path-provisioner, metrics-server) Running. `default-local-storage-path` = `/mnt/k3s-data/local-path` (separate EBS volume), `secrets-encryption: true`. Memory after boot: 3.8 GiB total, ~2.6 GiB available. Evidence `27-k8s-nodes-wide.txt`.

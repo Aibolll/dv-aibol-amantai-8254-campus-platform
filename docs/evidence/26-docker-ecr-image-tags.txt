@@ -1,0 +1,32 @@
+$ aws ecr describe-repositories --repository-names dv-aibol-amantai-8254-app --query 'repositories[0].{Name:repositoryName,TagMutability:imageTagMutability,ScanOnPush:imageScanningConfiguration.scanOnPush,Encryption:encryptionConfiguration.encryptionType}' --output table; aws ecr describe-images --repository-name dv-aibol-amantai-8254-app --filter tagStatus=TAGGED --query 'imageDetails[].{Tags:join(`, `,imageTags),Digest:imageDigest,Type:imageManifestMediaType,Pushed:imagePushedAt}' --output table; echo '(the tag points to an OCI image index; the amd64 image manifest and attestation manifest are its untagged children)'; echo 'image tagged latest exists?'; aws ecr batch-get-image --repository-name dv-aibol-amantai-8254-app --image-ids imageTag=latest --query 'length(images)' --output text; echo 'same digest for both tags?'; aws ecr batch-get-image --repository-name dv-aibol-amantai-8254-app --image-ids imageTag=123c5cb7ada9 imageTag=0.1.0 --query 'images[].imageId.imageDigest' --output text; echo 'ECR basic scan on push (amd64 manifest sha256:e888f2053c726c14b0ad8c014352c2371eb0fc17d3b1f4d9d4c7892e9842e8fa):'; aws ecr describe-image-scan-findings --repository-name dv-aibol-amantai-8254-app --image-id imageDigest=sha256:e888f2053c726c14b0ad8c014352c2371eb0fc17d3b1f4d9d4c7892e9842e8fa --query '{Status:imageScanStatus.status,Counts:imageScanFindings.findingSeverityCounts}' --output json; echo 'note: all HIGH findings are Debian packages with no fix released (util-linux, perl); Trivy gate uses --ignore-unfixed and reports 0, see 71'
+2026-12-13 15:31:25 UTC
+----------------------------------------------------------------------------
+|                           DescribeRepositories                           |
++------------+-----------------------------+-------------+-----------------+
+| Encryption |            Name             | ScanOnPush  |  TagMutability  |
++------------+-----------------------------+-------------+-----------------+
+|  AES256    |  dv-aibol-amantai-8254-app  |  True       |  IMMUTABLE      |
++------------+-----------------------------+-------------+-----------------+
+---------------------------------------------------------------------------------------
+|                                   DescribeImages                                    |
++--------+----------------------------------------------------------------------------+
+|  Digest|  sha256:2bde7532ee41e7d0640c7df389e935567e13f0f0fd62af93cd358dd5428c299a   |
+|  Pushed|  2026-12-13T20:24:55.696000+05:00                                          |
+|  Tags  |  0.1.0, 123c5cb7ada9                                                       |
+|  Type  |  application/vnd.oci.image.index.v1+json                                   |
++--------+----------------------------------------------------------------------------+
+(the tag points to an OCI image index; the amd64 image manifest and attestation manifest are its untagged children)
+image tagged latest exists?
+0
+same digest for both tags?
+sha256:2bde7532ee41e7d0640c7df389e935567e13f0f0fd62af93cd358dd5428c299a	sha256:2bde7532ee41e7d0640c7df389e935567e13f0f0fd62af93cd358dd5428c299a
+ECR basic scan on push (amd64 manifest sha256:e888f2053c726c14b0ad8c014352c2371eb0fc17d3b1f4d9d4c7892e9842e8fa):
+{
+    "Status": "COMPLETE",
+    "Counts": {
+        "HIGH": 5,
+        "MEDIUM": 2
+    }
+}
+note: all HIGH findings are Debian packages with no fix released (util-linux, perl); Trivy gate uses --ignore-unfixed and reports 0, see 71
+[exit code: 0]
