@@ -39,11 +39,11 @@ Rules:
 | 25 | `25-docker-history-clean.txt` | `docker history --no-trunc` + image env: no secrets (only build args APP_VERSION/GIT_SHA; GPG_KEY = public fingerprint from the python base image) | 5, 8 | done |
 | 26 | `26-docker-ecr-image-tags.txt` | ECR: tags `123c5cb7ada9` + `0.1.0` on the same digest, 0 images tagged `latest`, IMMUTABLE, scan on push COMPLETE (5 HIGH unfixed in Debian) | 5 | done |
 | 27 | `27-k8s-nodes-wide.txt` | k3s v1.36.7+k3s1 enabled/active, node Ready (10.148.1.223), system pods Running, bootstrap 13:19:47→13:20:57 UTC, data volume /mnt/k3s-data, secrets-encryption | 2, 6 | done |
-| 28 | `28-k8s-all-resources.txt` | `kubectl get all,ing,hpa,pvc,cm,secret -n dv-aibol-amantai-8254` | 6 | todo |
-| 29 | `29-k8s-ingress-curl.txt` | app reachable via public URL: `/healthz`, `/readyz`, `/info` | 6 | todo |
-| 30 | `30-k8s-hpa-scaling.txt` | HPA 60 %: replicas before / under load / after | 6 | todo |
-| 31 | `31-k8s-rolling-update-zero-errors.txt` | load tool during rollout: 0 failed requests | 6 | todo |
-| 32 | `32-k8s-rollback.txt` | `kubectl rollout undo` / previous tag, `/info` version before/after | 6, 12 | todo |
+| 28 | `28-k8s-all-resources.txt` | `kubectl get all,ing,hpa,pvc,cm,secret -n dv-aibol-amantai-8254` | 6 | done |
+| 29 | `29-k8s-ingress-curl.txt` | app reachable via public URL: `/healthz`, `/readyz`, `/info` | 6 | done |
+| 30 | `30-k8s-hpa-scaling.txt` | HPA 60 %: replicas before / under load / after | 6 | done |
+| 31 | `31-k8s-rolling-update-zero-errors.txt` | load tool during rollout: 0 failed requests | 6 | done |
+| 32 | `32-k8s-rollback.txt` | `kubectl rollout undo` / previous tag, `/info` version before/after | 6, 12 | done |
 | 33 | `33-db-mysql-version.txt` | `SELECT VERSION()` | 7 | done |
 | 34 | `34-db-roles-grants.txt` | `SHOW GRANTS` for admin, app_rw, app_ro | 7 | done |
 | 35 | `35-db-app_ro-insert-denied.txt` | app_ro INSERT → ERROR 1142 | 7 | done |
@@ -86,10 +86,13 @@ Rules:
 | 72 | `72-docker-ecr-images.png` | ECR console → repository `dv-aibol-amantai-8254-app` → Images: tags `0.1.0` and `123c5cb7ada9`, no `latest`, scan status | 5 | done |
 | 73 | `73-k8s-manifests-dry-run.txt` | `k8s/` rendered by Kustomize (7 objects), kubeconform strict 7/7, Trivy config repo 0 HIGH/CRITICAL, `kubectl apply --dry-run=client` on the node, namespace still absent | 6, 9 | done |
 | 74 | `74-db-mysql-manifests-dry-run.txt` | `ops/k8s_apply.sh --dry-run k8s/mysql`: 8 objects `created (dry run)`, namespace still absent; node pod CIDR 10.42.0.0/24 | 7 | done |
+| 75 | `75-k8s-ecr-pull-secret-refresh.txt` | systemd timer on the node refreshes Secret `dv-aibol-amantai-8254-ecr` (boot + 6 h), token only as length | 6, 8 | done |
+| 76 | `76-db-test-row-cleanup.txt` | app pods connect as `app_rw` (processlist); test row "Evidence Corp" of 36 deleted as admin, before/after | 7 | done |
+| 77 | `77-k8s-app-browser.png` | browser: `http://<public IP>/info`, version 0.1.0, pod name | 6 | done |
 
 ## Screenshots the student must take (Claude cannot)
 
-Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72.
+Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 77.
 
 | # | File | When | Where / how |
 |---|---|---|---|
@@ -111,7 +114,7 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | 3 | 3 Git workflow | ≥ 8 merged PRs (07), tags v0.1.0 / v0.2.0 / v1.0.0 + Releases + `CHANGELOG.md` (08), tag `final`, issues list (06) | more modules |
 | 4 | 4 Cloud and network | done (main RT tagged, intra-VPC rule removed 16:47 UTC, 22 re-captured); only screenshot 64 to re-take | student |
 | 5 | 5 Docker and registry | done (24, 25, 26, 69, 71, 72) | — |
-| 6 | 6 Orchestration | manifests written and validated (73); deploy + evidence 28–32 (27 done) | MySQL + secrets modules |
+| 6 | 6 Orchestration | done (27–32, 73, 75, 77) | — |
 | 7 | 7 Database | deployed, 33–37 done; backup CronJob 38, restore 40 | backup module |
 | 8 | 8 Secret management | 41–42 done (sync script); ECR pull-secret refresher, rotation demo 43 | secrets module |
 | 9 | 9 Security CI gates | re-capture 15 with `terraform/` + `k8s/` scanned | k8s manifests |

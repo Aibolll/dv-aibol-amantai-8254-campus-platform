@@ -119,6 +119,8 @@ Remote commands run through **SSM Run Command** (`ops/node_exec.sh`): no SSH key
 - Evidence: `01-docker-compose-ps.txt`, `02-docker-compose-healthz-readyz.txt`, `03-docker-compose-booths-api.txt`.
 - ECR repository `dv-aibol-amantai-8254-app` (Terraform): **Tag immutability: Immutable**, **Scan on push**, encryption **AES-256**, lifecycle policy **1 rule** (keep last 30 images) — screenshot `69-docker-ecr-repo.png`.
 
+**Second image 0.1.1** (for the rolling-update demo): built from `main` `ab8987c1e31a` with `APP_VERSION=0.1.1`, 98.8 MB compressed layers, uid 10001, Trivy HIGH/CRITICAL `--ignore-unfixed` = 0; pushed as `0.1.1` + `ab8987c1e31a` (same digest), still no `latest` (evidence 31).
+
 **Image `dv-aibol-amantai-8254-app` 0.1.0 (commit `123c5cb7ada9`):**
 
 | Property | Value | Evidence |
@@ -159,7 +161,21 @@ Prerequisites before the deploy: MySQL StatefulSet + Service `dv-aibol-amantai-8
 
 **Load tools:** `ops/load.sh hpa|rollout` runs `grafana/k6:1.8.3` from the student laptop against the public URL (`ops/load/k6-hpa.js`: 10 then 30 users; `ops/load/k6-rollout.js`: constant 20 req/s, threshold `http_req_failed rate==0`, counts answers per app version).
 
-_TODO: deploy, evidence 28–32 (resources, URL, HPA scaling, rolling update with zero errors, rollback), 75 (ECR refresh), 76 (test-row cleanup)._
+**Deployed** (17:41 UTC, `ops/k8s_apply.sh k8s/app` after a server dry run): 2/2 pods Ready on the first try (image pulled with the refreshed Secret, `/readyz` = MySQL + S3 ok), uid 10001 in the pod.
+
+| Proof | Result | Evidence |
+|---|---|---|
+| ECR pull secret refresh | timer installed, first run 17:39 UTC, next in 6 h; Secret type `dockerconfigjson`, token shown only as length | `75-k8s-ecr-pull-secret-refresh.txt` |
+| Resources | Deployment 2/2 (image `0.1.0`), Service ClusterIP, Ingress `traefik`, HPA `cpu 2%/60%` min 2 max 4, ConfigMap, Secrets (names only), MySQL PVC | `28-k8s-all-resources.txt` |
+| Reachable by URL | `http://34.229.227.252` (public IP, changes after a lab restart): `/healthz` 200, `/readyz` 200 `{db:true, storage:true}`, `/info` version 0.1.0; `POST /api/booths` → 201 through `app_rw`; answers alternate between the 2 pods | `29-k8s-ingress-curl.txt`, screenshot `77-k8s-app-browser.png` |
+| App uses `app_rw` | MySQL processlist: only `app_rw` from the two app pod IPs | `76-db-test-row-cleanup.txt` |
+| HPA 60 % | k6 from the laptop: 10 users → CPU 66–75 % of request → **2 → 3** replicas; 30 users → 95–140 % → **3 → 4** (max); after the load **4 → 2** after the 120 s stabilization window; 29 207 requests, 0 failed, p95 294 ms | `30-k8s-hpa-scaling.txt` |
+| Rolling update, zero errors | `kubectl set image` 0.1.0 → 0.1.1 under 40 req/s: done in 16 s, **0 failed of 7200** requests, answers 1640 × 0.1.0 then 1960 × 0.1.1 | `31-k8s-rolling-update-zero-errors.txt` |
+| Rollback | `kubectl rollout undo` under the same load: 13 s, **0 failed of 7200**, `/info` back to 0.1.0 (`123c5cb7ada9`); history: rev 2 = 0.1.1, rev 3 = 0.1.0 | `32-k8s-rollback.txt` |
+
+Lesson recorded in evidence 31: the `change-cause` annotation must be set **after** `set image`, otherwise the controller copies it to the old ReplicaSet too; the old ReplicaSet label was corrected (metadata only) before the rollback. The cluster ends on 0.1.0 = the image in git, so a later `kubectl apply` changes nothing.
+
+Rollback in one command: `ops/node_exec.sh <<< 'k3s kubectl -n dv-aibol-amantai-8254 rollout undo deploy/dv-aibol-amantai-8254-app'` (or redeploy a previous tag from git). CD with an approval gate: section 12.
 
 ## 7. Database (MySQL)
 **Engine:** self-hosted MySQL **8.4.6** (LTS, official image `mysql:8.4.6`) as a StatefulSet in k3s. No RDS/Aurora.
@@ -292,7 +308,9 @@ _TODO: `54-iac-destroy-reapply.txt`._
 | [0001](docs/adr/0001-single-node-k3s-on-ec2.md) | single-node k3s on one EC2 t3.medium, no NAT, MySQL inside the cluster, private subnet empty |
 | [0002](docs/adr/0002-s3-bucket-via-cli-lab-scp.md) | S3 backup bucket created through the AWS CLI (`terraform_data`), because the lab SCP blocks `s3:GetBucketObjectLockConfiguration`; all bucket settings stay Terraform resources |
 
-_TODO: 0003 Loki + Alloy, 0004 how secrets reach pods, 0005 backup strategy._
+| [0003](docs/adr/0003-ecr-pull-secret-node-timer.md) | ECR pull secret refreshed by a systemd timer on the node (boot + every 6 h), not a CronJob: the two helper images would add 35 HIGH (aws-cli 14 + kubectl 21) and Secret-writing RBAC |
+
+_TODO: 0004 Loki + Alloy, 0005 how secrets reach pods, 0006 backup strategy._
 
 ## 15. Cost and teardown
 AWS Pricing Calculator (screenshot `55-docs-cost-estimate.png`), us-east-1, if everything ran 24/7: Amazon EC2 (t3.medium + EBS) **$34.37/month** + AWS Secrets Manager (6 secrets) **$2.40/month** = **$36.77/month** ($441.24 for 12 months). Real lab usage is far lower because the instance runs only during sessions (≈ $0.056/h up, ≈ $0.009/h stopped; see `COST_LOG.md`).

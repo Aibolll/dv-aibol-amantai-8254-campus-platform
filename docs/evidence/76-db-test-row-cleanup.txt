@@ -1,0 +1,36 @@
+ops/node_exec.sh: temporary client pod dv-aibol-amantai-8254-mysql-evidence (passwords via /dev/fd, never printed): processlist (as root); DELETE test row id=1 "Evidence Corp" (as admin); SELECT before/after (as app_ro)
+2026-12-13 17:44:34 UTC
+Cleanup of the DML test row written by app_rw in evidence 36 (16:34 UTC). Row id=2 "Acme Robotics" was written through the app (evidence 29) and stays.
+
+-- which MySQL account the app pods use (as root: processlist, no statements with data)
++--------+------------+-------------+-------------+
+| user   | client_ip  | db          | connections |
++--------+------------+-------------+-------------+
+| app_rw | 10.42.0.18 | career_fair |           1 |
+| app_rw | 10.42.0.19 | career_fair |           1 |
++--------+------------+-------------+-------------+
+POD                                          IP
+dv-aibol-amantai-8254-app-56bbbc58b8-hwpg9   10.42.0.18
+dv-aibol-amantai-8254-app-56bbbc58b8-mbdqc   10.42.0.19
+
+-- BEFORE (as app_ro)
++----+---------------+--------------+---------------------------------------------------------+
+| id | company       | booth_number | description                                             |
++----+---------------+--------------+---------------------------------------------------------+
+|  1 | Evidence Corp | E1           | app_rw DML test                                         |
+|  2 | Acme Robotics | B12          | Internships in robotics (written via the app as app_rw) |
++----+---------------+--------------+---------------------------------------------------------+
+-- delete the test row of evidence 36 (as admin)
++--------------+
+| rows_deleted |
++--------------+
+|            1 |
++--------------+
+-- AFTER (as app_ro)
++----+---------------+--------------+---------------------------------------------------------+
+| id | company       | booth_number | description                                             |
++----+---------------+--------------+---------------------------------------------------------+
+|  2 | Acme Robotics | B12          | Internships in robotics (written via the app as app_rw) |
++----+---------------+--------------+---------------------------------------------------------+
+
+[ssm status: Success, remote exit code: 0]

@@ -1,0 +1,103 @@
+ops/load.sh hpa (k6 1.8.3 from the student laptop -> http://<public IP>/api/booths: 10 users, then 30 users) ; node watcher every 15 s: kubectl get hpa / get deploy / top pods ; kubectl describe hpa (events)
+2026-12-13 18:02:07 UTC
+HPA dv-aibol-amantai-8254-app: CPU averageUtilization target 60 % of request (100m), min 2, max 4, scaleDown stabilization 120 s.
+k6 started 17:46:53 UTC: 0-30 s ramp to 10 users, 2 min at 10, 30 s ramp to 30, 3 min at 30, 30 s ramp down.
+
+## 1. timeline (from the node watcher; cpu% = average CPU in % of the request)
+time(UTC)  cpu%  desired current ready   phase
+17:45:24     3%  2  2  2/2   before load
+17:45:39     3%  2  2  2/2   before load
+17:45:55     4%  2  2  2/2   before load
+17:46:10     3%  2  2  2/2   before load
+17:46:26     3%  2  2  2/2   before load
+17:46:41     3%  2  2  2/2   before load
+17:46:57     3%  2  2  2/2   10 users
+17:47:12     3%  2  2  2/2   10 users
+17:47:28     5%  2  2  2/2   10 users
+17:47:43    36%  2  2  2/2   10 users
+17:47:58    66%  2  2  2/2   10 users
+17:48:14    70%  3  2  3/3   10 users
+17:48:29    72%  3  3  3/3   10 users
+17:48:45    75%  3  3  3/3   10 users
+17:49:00    51%  3  3  3/3   10 users
+17:49:16    49%  3  3  3/3   10 users
+17:49:31    51%  3  3  3/3   30 users
+17:49:47    49%  3  3  3/3   30 users
+17:50:02    52%  3  3  3/3   30 users
+17:50:18    95%  4  3  4/4   30 users
+17:50:34   140%  4  4  4/4   30 users
+17:50:49   135%  4  4  4/4   30 users
+17:51:05   107%  4  4  4/4   30 users
+17:51:20   102%  4  4  4/4   30 users
+17:51:36   103%  4  4  4/4   30 users
+17:51:51   108%  4  4  4/4   30 users
+17:52:07   107%  4  4  4/4   30 users
+17:52:23   113%  4  4  4/4   30 users
+17:52:38   112%  4  4  4/4   30 users
+17:52:54   107%  4  4  4/4   30 users
+17:53:10   108%  4  4  4/4   30 users
+17:53:25   107%  4  4  4/4   ramp down / after load
+17:53:41    70%  4  4  4/4   ramp down / after load
+17:53:56    15%  4  4  4/4   ramp down / after load
+17:54:11     5%  4  4  4/4   ramp down / after load
+17:54:27     2%  4  4  4/4   ramp down / after load
+17:54:42     3%  4  4  4/4   ramp down / after load
+17:54:58     3%  4  4  4/4   ramp down / after load
+17:55:13     3%  4  4  4/4   ramp down / after load
+17:55:29     3%  4  4  4/4   ramp down / after load
+17:55:44     3%  2  4  2/2   ramp down / after load
+17:55:59     3%  2  2  2/2   ramp down / after load
+17:56:15     3%  2  2  2/2   ramp down / after load
+17:56:30     3%  2  2  2/2   ramp down / after load
+17:56:46     3%  2  2  2/2   ramp down / after load
+17:57:01     3%  2  2  2/2   ramp down / after load
+17:57:17     3%  2  2  2/2   ramp down / after load
+17:57:32     3%  2  2  2/2   ramp down / after load
+
+## 2. HPA events (kubectl describe hpa); the 4 warnings at 20/19 min are the first seconds after the deploy, before metrics-server had pod metrics
+NAME                        REFERENCE                              TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+dv-aibol-amantai-8254-app   Deployment/dv-aibol-amantai-8254-app   cpu: 3%/60%   2         4         2          20m
+
+Events:
+  Type     Reason                        Age    From                       Message
+  ----     ------                        ----   ----                       -------
+  Warning  FailedGetResourceMetric       20m    horizontal-pod-autoscaler  failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API
+  Warning  FailedComputeMetricsReplicas  20m    horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API
+  Warning  FailedGetResourceMetric       19m    horizontal-pod-autoscaler  failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+  Warning  FailedComputeMetricsReplicas  19m    horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+  Normal   SuccessfulRescale             13m    horizontal-pod-autoscaler  New size: 3; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale             11m    horizontal-pod-autoscaler  New size: 4; reason: cpu resource utilization (percentage of request) above target
+  Normal   SuccessfulRescale             5m56s  horizontal-pod-autoscaler  New size: 2; reason: All metrics below target
+
+[ssm status: Success, remote exit code: 0]
+
+## 3. pod CPU/memory at the peak (top pods, 17:52:07 UTC)
+top: dv-aibol-amantai-8254-app-56bbbc58b8-6lm47   108m   83Mi   
+top: dv-aibol-amantai-8254-app-56bbbc58b8-hwpg9   106m   87Mi   
+top: dv-aibol-amantai-8254-app-56bbbc58b8-mbdqc   107m   84Mi   
+top: dv-aibol-amantai-8254-app-56bbbc58b8-tzkbl   107m   83Mi   
+
+## 4. k6 summary (load generator on the laptop)
+k6 grafana/k6:1.8.3 -> http://34.229.227.252 (hpa)
+  █ THRESHOLDS 
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+  █ TOTAL RESULTS 
+    checks_total.......: 29207   75.338023/s
+    checks_succeeded...: 100.00% 29207 out of 29207
+    checks_failed......: 0.00%   0 out of 29207
+    ✓ status 200
+    HTTP
+    http_req_duration..............: avg=214.99ms min=90.36µs  med=201.65ms max=1.43s p(90)=265.67ms p(95)=293.92ms
+      { expected_response:true }...: avg=214.99ms min=90.36µs  med=201.65ms max=1.43s p(90)=265.67ms p(95)=293.92ms
+    http_req_failed................: 0.00%  0 out of 29207
+    http_reqs......................: 29207  75.338023/s
+    EXECUTION
+    iteration_duration.............: avg=267.17ms min=227.21ms med=252.52ms max=1.48s p(90)=318.15ms p(95)=345.22ms
+    iterations.....................: 29207  75.338023/s
+    vus............................: 1      min=1          max=30
+    vus_max........................: 30     min=30         max=30
+    NETWORK
+    data_received..................: 10 MB  26 kB/s
+    data_sent......................: 2.6 MB 6.7 kB/s
+k6 exit=0

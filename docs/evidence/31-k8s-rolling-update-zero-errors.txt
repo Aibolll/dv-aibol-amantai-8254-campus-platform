@@ -1,0 +1,87 @@
+ops/load.sh rollout (k6 1.8.3, constant 20 iterations/s = 40 req/s for 3 min, threshold http_req_failed rate==0) ; on the node 30 s later: kubectl annotate change-cause ; kubectl set image deploy/dv-aibol-amantai-8254-app app=<ECR>/dv-aibol-amantai-8254-app:0.1.1 ; kubectl rollout status
+2026-12-13 18:06:40 UTC
+k6 started 18:02:28 UTC, rollout started 18:03:39 UTC, finished 18:03:55 UTC (16 s).
+Zero-error mechanism: RollingUpdate maxSurge 1 / maxUnavailable 0, readiness /readyz, preStop sleep 5 s, terminationGracePeriodSeconds 30, uvicorn --timeout-graceful-shutdown 10.
+Image 0.1.1 = same code as main ab8987c1e31a, APP_VERSION=0.1.1; pushed with tags 0.1.1 and ab8987c1e31a after Trivy 0 HIGH/CRITICAL (no latest).
+
+## 1. rollout on the node
+=== 18:03:39 UTC before: 633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.0
+NAME                                         READY   STATUS    RESTARTS   AGE
+dv-aibol-amantai-8254-app-56bbbc58b8-hwpg9   1/1     Running   0          22m
+dv-aibol-amantai-8254-app-56bbbc58b8-mbdqc   1/1     Running   0          22m
+=== 18:03:39 UTC rolling update to 0.1.1
+deployment.apps/dv-aibol-amantai-8254-app annotated
+deployment.apps/dv-aibol-amantai-8254-app image updated
+Waiting for deployment "dv-aibol-amantai-8254-app" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "dv-aibol-amantai-8254-app" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "dv-aibol-amantai-8254-app" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "dv-aibol-amantai-8254-app" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "dv-aibol-amantai-8254-app" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "dv-aibol-amantai-8254-app" rollout to finish: 1 old replicas are pending termination...
+deployment "dv-aibol-amantai-8254-app" successfully rolled out
+=== 18:03:55 UTC after
+NAME                                   DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES                                                                         SELECTOR
+dv-aibol-amantai-8254-app-56bbbc58b8   0         0         0       22m   app          633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.0   app.kubernetes.io/name=dv-aibol-amantai-8254-app,pod-template-hash=56bbbc58b8
+dv-aibol-amantai-8254-app-848969d7dc   2         2         2       16s   app          633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.1   app.kubernetes.io/name=dv-aibol-amantai-8254-app,pod-template-hash=848969d7dc
+NAME                                         READY   STATUS        RESTARTS   AGE
+dv-aibol-amantai-8254-app-56bbbc58b8-mbdqc   1/1     Terminating   0          22m
+dv-aibol-amantai-8254-app-848969d7dc-4csv2   1/1     Running       0          16s
+dv-aibol-amantai-8254-app-848969d7dc-df5fv   1/1     Running       0          7s
+deployment.apps/dv-aibol-amantai-8254-app 
+REVISION  CHANGE-CAUSE
+1         image 0.1.1 (rolling update demo, evidence 31)
+2         image 0.1.1 (rolling update demo, evidence 31)
+
+13m         Normal   ScalingReplicaSet   deployment/dv-aibol-amantai-8254-app   Scaled up replica set dv-aibol-amantai-8254-app-56bbbc58b8 from 3 to 4
+8m18s       Normal   ScalingReplicaSet   deployment/dv-aibol-amantai-8254-app   Scaled down replica set dv-aibol-amantai-8254-app-56bbbc58b8 from 4 to 2
+16s         Normal   ScalingReplicaSet   deployment/dv-aibol-amantai-8254-app   Scaled up replica set dv-aibol-amantai-8254-app-848969d7dc from 0 to 1
+7s          Normal   ScalingReplicaSet   deployment/dv-aibol-amantai-8254-app   Scaled down replica set dv-aibol-amantai-8254-app-56bbbc58b8 from 2 to 1
+7s          Normal   ScalingReplicaSet   deployment/dv-aibol-amantai-8254-app   Scaled up replica set dv-aibol-amantai-8254-app-848969d7dc from 1 to 2
+0s          Normal   ScalingReplicaSet   deployment/dv-aibol-amantai-8254-app   Scaled down replica set dv-aibol-amantai-8254-app-56bbbc58b8 from 1 to 0
+
+[ssm status: Success, remote exit code: 0]
+Note: the change-cause annotation was set BEFORE set image, so the controller copied it to the old ReplicaSet too (revision 1 shows the 0.1.1 text).
+It is corrected on the old ReplicaSet before the rollback (evidence 32); next time: set image first, then annotate.
+
+## 2. k6 summary: 0 failed requests out of 7200; answers switched from 0.1.0 to 0.1.1 during the run
+k6 grafana/k6:1.8.3 -> http://34.229.227.252 (rollout)
+  █ THRESHOLDS 
+    answered_by_version{version:0.1.0}
+    ✓ 'count>=0' count=1640
+    answered_by_version{version:0.1.1}
+    ✓ 'count>=0' count=1960
+    checks
+    ✓ 'rate==1' rate=100.00%
+    http_req_failed
+    ✓ 'rate==0' rate=0.00%
+  █ TOTAL RESULTS 
+    checks_total.......: 7200    40.173367/s
+    checks_succeeded...: 100.00% 7200 out of 7200
+    checks_failed......: 0.00%   0 out of 7200
+    ✓ info 200
+    ✓ booths 200
+    CUSTOM
+    answered_by_version............: 3600   20.086684/s
+      { version:0.1.0 }............: 1640   9.1506/s
+      { version:0.1.1 }............: 1960   10.936083/s
+    HTTP
+    http_req_duration..............: avg=230.29ms min=7.82ms   med=204.39ms max=2.36s p(90)=289.01ms p(95)=294.55ms
+      { expected_response:true }...: avg=230.29ms min=7.82ms   med=204.39ms max=2.36s p(90)=289.01ms p(95)=294.55ms
+    http_req_failed................: 0.00%  0 out of 7200
+    http_reqs......................: 7200   40.173367/s
+    EXECUTION
+    iteration_duration.............: avg=465.35ms min=367.26ms med=409.58ms max=2.65s p(90)=580.12ms p(95)=592.71ms
+    iterations.....................: 3600   20.086684/s
+    vus............................: 9      min=7         max=15
+    vus_max........................: 20     min=20        max=20
+    NETWORK
+    data_received..................: 2.7 MB 15 kB/s
+    data_sent......................: 583 kB 3.3 kB/s
+k6 exit=0
+
+## 3. image 0.1.1 in ECR (aws ecr describe-images --filter tagStatus=TAGGED ; batch-get-image imageTag=latest)
+ab8987c1e31a,0.1.1	sha256:a7e6f6eccf798eba4a1df4fa6e900bef7f836a097f88ed6989c7d85a381121b3
+0.1.0,123c5cb7ada9	sha256:2bde7532ee41e7d0640c7df389e935567e13f0f0fd62af93cd358dd5428c299a
+images tagged latest: 0
+Trivy 0.77.0 image 0.1.1 (HIGH,CRITICAL --ignore-unfixed --exit-code 1): exit 0
+│ (debian 13.8)                                                                    │            │                 │
