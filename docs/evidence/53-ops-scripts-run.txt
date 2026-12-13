@@ -1,0 +1,77 @@
+ops/healthcheck.sh; echo exit=$?   # then usage / refusal exit codes of ops scripts
+2026-12-13 19:34:26 UTC
+
+=== 1. ops/healthcheck.sh (laptop: URL + newest S3 backup; node via SSM: k3s, node, pods, MySQL, ECR secret, timer, disk)
+OK    node running, public IP 34.229.227.252
+OK    http://34.229.227.252/healthz -> 200
+OK    http://34.229.227.252/readyz -> 200
+OK    newest backup 0 h old (2026-12-13T19:26:29+00:00)
+OK    k3s service active
+OK    node Ready
+OK    all pods in dv-aibol-amantai-8254 ready
+OK    MySQL answers ping
+OK    ECR pull secret refreshed 1 h ago
+OK    ECR refresh timer active
+OK    data volume /mnt/k3s-data 2% used
+---
+failed checks: 0
+exit=0
+
+=== 2. usage and exit codes (64 = wrong arguments, 2 = refused production restore, 0 = ok)
+$ bash ops/restore.sh --to-production mysql/career_fair/2026/12/13/dv-aibol-amantai-8254-career_fair-20261213T192627Z.sql.gz
+refused: production restore needs --confirm-overwrite
+exit=2
+
+# --to-production with --confirm-overwrite: боевой режим на реальных данных не запускался, только отказ без флага (2)
+
+$ bash ops/restore.sh --verify ../../etc/passwd
+error: bad key '../../etc/passwd'
+exit=64
+
+$ bash ops/restore.sh --bogus
+# Restore a MySQL backup of dv-aibol-amantai-8254 from S3.
+#   --verify [latest|<s3 key>]     DEFAULT. Restore test on a TEMPORARY MySQL in the pod
+#                                  dv-aibol-amantai-8254-restore-test: SHA-256 check, load, compare row
+exit=64
+
+$ bash ops/backup.sh extra-arg
+usage: ops/backup.sh   # run the MySQL backup CronJob once and wait (max 5 min)
+exit=64
+
+$ bash ops/healthcheck.sh extra-arg
+usage: ops/healthcheck.sh   # prints OK/FAIL per check, exit = failed count
+exit=64
+
+$ bash ops/sync_secrets.sh --help
+usage: ops/sync_secrets.sh [instance-id]   # sync Secrets Manager -> K8s Secrets on the node
+exit=64
+
+$ bash ops/k8s_apply.sh
+usage: ops/k8s_apply.sh [--dry-run] <kustomize-dir|file.yaml>
+exit=64
+
+=== 3. production after all steps (read-only check, 2026-12-13 19:36 UTC)
+mysql-0 restarts/age:
+ready=1/1 status=Running restarts=0 age=3h10m
+statefulset revision current/update: dv-aibol-amantai-8254-mysql-87cf5b78 dv-aibol-amantai-8254-mysql-87cf5b78
+production booths (SELECT only):
+rows=1 max_id=2
+career_fair.booths	2676216972
+app deployment:
+dv-aibol-amantai-8254-app   2/2   2     2     114m
+all pods:
+dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv                       1/1   Running     0     88m
+dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp                       1/1   Running     0     88m
+dv-aibol-amantai-8254-mysql-0                                    1/1   Running     0     3h11m
+dv-aibol-amantai-8254-mysql-backup-manual-20261213192609-nfcrh   0/1   Completed   0     9m56s
+dv-aibol-amantai-8254-mysql-init-pzk8m                           0/1   Completed   0     11m
+jobs:
+dv-aibol-amantai-8254-mysql-backup-manual-20261213192609   Complete   1/1   21s   9m56s
+dv-aibol-amantai-8254-mysql-init                           Complete   1/1   5s    11m
+[ssm status: Success, remote exit code: 0]
+
+=== Result
+- healthcheck: 11 checks OK, failed checks 0, exit 0 (exit code = number of FAIL lines)
+- restore.sh --to-production without --confirm-overwrite -> exit 2 before any SSM/kubectl call (argument checks, lines 23-27)
+- wrong arguments -> usage, exit 64 (restore, backup, healthcheck, sync_secrets, k8s_apply); bad S3 key rejected
+- all scripts: set -euo pipefail; no password, key or token in this output
