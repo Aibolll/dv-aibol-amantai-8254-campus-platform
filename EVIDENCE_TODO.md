@@ -54,7 +54,7 @@ Rules:
 | 40 | `40-db-restore-before-after.txt` | data deleted → restore from latest backup → data back | 7 | done |
 | 41 | `41-secrets-manager-list.txt` | secret names in Secrets Manager (values never shown) | 8 | done |
 | 42 | `42-secrets-k8s-synced.txt` | Kubernetes Secret created by sync (keys only, values masked) | 8 | done |
-| 43 | `43-secrets-rotation-demo.txt` | password rotated → reaches the app → `/readyz` still 200 | 8 | todo |
+| 43 | `43-secrets-rotation-demo.txt` | `backup` password rotated in Secrets Manager → K8s Secret → MySQL; old one rejected (1045), new one accepted; backup + healthcheck OK | 8 | done |
 | 44 | `44-monitoring-prometheus-targets.png` | Prometheus targets: app, node-exporter, mysqld-exporter UP | 10 | screenshot needed from student |
 | 45 | `45-monitoring-grafana-dashboard.png` | RED, pod restarts, node CPU/mem, DB health | 10 | screenshot needed from student |
 | 46 | `46-monitoring-alert-rules.txt` | rules: 5xx > 5 %, p95 > 600 ms, + 1 more | 10 | todo |
@@ -117,7 +117,7 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | 5 | 5 Docker and registry | done (24, 25, 26, 69, 71, 72) | — |
 | 6 | 6 Orchestration | done (27–32, 73, 75, 77) | — |
 | 7 | 7 Database | done (33–40, 76, 78); MySQL server upgrade 8.4.6 → 8.4.13.1 optional | — |
-| 8 | 8 Secret management | 41–42 done (sync script); ECR pull-secret refresher, rotation demo 43 | secrets module |
+| 8 | 8 Secret management | done (41, 42, 43, ECR timer); ADR "how secrets reach pods" left | docs module |
 | 9 | 9 Security CI gates | re-capture 15 with `terraform/` + `k8s/` scanned | k8s manifests |
 | 10 | 10 Monitoring | whole section (evidence 44–47) | monitoring module |
 | 11 | 11 Logging | whole section (evidence 48–50) | logging module |

@@ -262,7 +262,27 @@ Details of the restore test:
 
 **Delivery (sync script, no manual copying):** `ops/sync_secrets.sh` runs on the node through SSM; the node reads Secrets Manager with its instance profile (no keys on disk), keeps values in shell variables and hands them to `kubectl create secret … --dry-run=client -o yaml | kubectl apply` through `/dev/fd` pipes (not argv, not files). Result: `dv-aibol-amantai-8254-mysql` (4 keys) and `dv-aibol-amantai-8254-app-secrets` (2 keys), labelled `managed-by=ops-sync-secrets`; output shows lengths only (`42-secrets-k8s-synced.txt`). Pods read them as files (`*_FILE`); the MySQL pod mounts only `root-password`. `ops/k8s_apply.sh` refuses to apply any `kind: Secret` from git.
 
-_TODO: ECR pull-secret refresher, rotation demo (43), ESO vs sync script decision in ADR 0003._
+**ECR pull secret:** refreshed by a systemd timer on the node (section 6, ADR 0003).
+
+**Rotation demo** (ADR `docs/adr/0005-secret-rotation.md`, evidence `43-secrets-rotation-demo.txt`, 2026-12-13 20:08–20:11 UTC):
+the `backup` password was rotated. It is the only one whose consumer, the daily CronJob, reads it at pod start, so no user impact. The app accounts were not touched.
+
+| Step | Command | Result |
+|---|---|---|
+| 1. new value in Secrets Manager | `terraform apply` with `-replace` of `random_password` **and** `aws_secretsmanager_secret_version` (both are needed because of `ignore_changes`); the plan was approved first | 2 added, 2 destroyed (a replace); new version AWSCURRENT, old version AWSPREVIOUS; still 7 secrets; next plan: No changes |
+| 2. reaches the cluster | `ops/rotate_backup_password.sh`: compares hashes on the node, runs the sync, re-runs the init Job (`ALTER USER 'backup'`) | K8s Secrets updated (lengths only); `app-secrets` unchanged; MySQL not restarted |
+| 3. old value is dead | login from an app pod (label `mysql-client`) | old password **rejected (MySQL 1045)**, new password **accepted** |
+| 4. the service still works | `ops/backup.sh`, `ops/healthcheck.sh` | backup with the new password: 885 B, SHA-256 equal in the log, metadata and S3 checksum; healthcheck 11/11 OK |
+
+For a leaked `app_rw` password, ADR 0005 has a runbook:
+- same `-replace` pair, then sync and the init Job;
+- then `kubectl rollout restart` of the app (zero-downtime rollout, `/readyz` checks the DB);
+- expected impact: a few seconds of possible errors on new connections from old pods;
+- the next improvement is a dual-user scheme.
+
+Gap vs. ideal: Secrets Manager managed rotation (Lambda) is impossible in the Learner Lab without IAM, so rotation is a documented manual procedure.
+
+_TODO: ADR "how secrets reach pods" (ESO vs sync script)._
 
 ## 9. Security CI gates
 
@@ -349,7 +369,9 @@ _TODO: `54-iac-destroy-reapply.txt`._
 
 | [0004](docs/adr/0004-mysql-backup-strategy.md) | daily `mysqldump` 04:53 UTC as `backup` (read-only) → gzip → S3 (SHA-256, 30-day lifecycle); restore tested on a temporary MySQL; `mysql:8.4.13.1` (28 HIGH) accepted, server upgrade planned |
 
-_TODO: 0005 Loki + Alloy, 0006 how secrets reach pods._
+| [0005](docs/adr/0005-secret-rotation.md) | rotation of the `backup` password end to end (old one rejected 1045, new one accepted); runbook for a leaked `app_rw` password |
+
+_TODO: 0006 Loki + Alloy, 0007 how secrets reach pods._
 
 ## 15. Cost and teardown
 AWS Pricing Calculator (screenshot `55-docs-cost-estimate.png`), us-east-1, if everything ran 24/7: Amazon EC2 (t3.medium + EBS) **$34.37/month** + AWS Secrets Manager (6 secrets) **$2.40/month** = **$36.77/month** ($441.24 for 12 months). Real lab usage is far lower because the instance runs only during sessions (≈ $0.056/h up, ≈ $0.009/h stopped; see `COST_LOG.md`).
