@@ -1,0 +1,44 @@
+curl http://<prometheus ClusterIP>:9090/api/v1/targets?state=active  (+ /api/v1/query, kubectl top)  # on the node via SSM; Prometheus has no Ingress
+2026-12-13 20:44:51 UTC
+
+Scraped: every app replica (pod discovery, not through the Ingress), mysqld-exporter (as app_ro), node-exporter,
+kube-state-metrics, Prometheus itself. All targets health=up. mysql_up = 1.
+
+### TARGETS (GET /api/v1/targets?state=active)  2026-12-13 20:44:51 UTC
+dv-aibol-amantai-8254-app    http://10.42.0.25:8000/metrics                                                                       health=up lastScrape=2026-12-13T20:44:43Z
+dv-aibol-amantai-8254-app    http://10.42.0.26:8000/metrics                                                                       health=up lastScrape=2026-12-13T20:44:41Z
+kube-state-metrics           http://dv-aibol-amantai-8254-kube-state-metrics.dv-aibol-amantai-8254-monitoring.svc:8080/metrics    health=up lastScrape=2026-12-13T20:44:44Z
+mysqld                       http://10.42.0.32:9104/metrics                                                                       health=up lastScrape=2026-12-13T20:44:40Z
+node-exporter                http://10.42.0.34:9100/metrics                                                                       health=up lastScrape=2026-12-13T20:44:44Z
+prometheus                   http://localhost:9090/metrics                                                                        health=up lastScrape=2026-12-13T20:44:43Z
+### SAMPLE QUERIES
+query: sum by (job) (up)
+   {'job': 'mysqld'} 1.0
+   {'job': 'dv-aibol-amantai-8254-app'} 3.0
+   {'job': 'prometheus'} 1.0
+   {'job': 'node-exporter'} 1.0
+   {'job': 'kube-state-metrics'} 1.0
+query: mysql_up
+   {'instance': '10.42.0.32:9104', 'job': 'mysqld', 'pod': 'dv-aibol-amantai-8254-mysqld-exporter-666df7c475-dvvvc'} 1.0
+query: sum by (status) (rate(http_requests_total{job="dv-aibol-amantai-8254-app"}[5m]))
+   {'status': '200'} 24.881
+   {'status': '404'} 0.0
+   {'status': '405'} 0.0
+query: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="dv-aibol-amantai-8254-app"}[5m])))
+   {} 0.0064
+query: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))
+   {} 0.1553
+query: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes
+   {'instance': '10.42.0.34:9100', 'job': 'node-exporter'} 0.492
+query: 1 - node_filesystem_avail_bytes{mountpoint=~"/|/mnt/k3s-data"} / node_filesystem_size_bytes{mountpoint=~"/|/mnt/k3s-data"}
+   {'instance': '10.42.0.34:9100', 'job': 'node-exporter', 'mountpoint': '/mnt/k3s-data'} 0.0625
+   {'instance': '10.42.0.34:9100', 'job': 'node-exporter', 'mountpoint': '/'} 0.2424
+
+### MEMORY of monitoring pods (kubectl top)
+dv-aibol-amantai-8254-kube-state-metrics-554cbb6d5b-kg6qt   1m    14Mi   
+dv-aibol-amantai-8254-prometheus-0                          4m    45Mi   
+dv-aibol-amantai-8254-node-exporter-fpc2k   2m    8Mi   
+dv-aibol-amantai-8254-mysqld-exporter-666df7c475-dvvvc   2m    7Mi     
+dv-aibol-amantai-8254-k3s-server   141m   7%    1940Mi   50%   
+[ssm status: Success, remote exit code: 0]
+(Monitoring stack total ≈ 74 MiB in use; limits ≈ 736 MiB; node memory 50 %.)

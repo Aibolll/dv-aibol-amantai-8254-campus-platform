@@ -11,4 +11,5 @@ resources:
   - deployment.yaml
   - service.yaml
   - ingress.yaml
+  - ingress-metrics-block.yaml
   - hpa.yaml

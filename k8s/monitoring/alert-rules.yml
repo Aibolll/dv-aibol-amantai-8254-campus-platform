@@ -1,0 +1,38 @@
+# Alert rules of dv-aibol-amantai-8254 (variant: 5xx > 5 %, p95 > 600 ms) + 2 own rules.
+# Firing alerts are visible in Prometheus /alerts and Grafana (no Alertmanager, ADR 0006).
+groups:
+  - name: dv-aibol-amantai-8254-app
+    rules:
+      - alert: AppHigh5xxRate
+        expr: |
+          sum(rate(http_requests_total{job="dv-aibol-amantai-8254-app", status=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_requests_total{job="dv-aibol-amantai-8254-app"}[5m])), 1e-9) > 0.05
+        for: 2m
+        labels: {severity: critical, variant: "alert_error_rate_pct=5"}
+        annotations:
+          summary: "5xx ratio {{ $value | humanizePercentage }} > 5 % (dv-aibol-amantai-8254-app)"
+          runbook: "README Troubleshooting: kubectl logs, /readyz checks, rollout undo"
+      - alert: AppHighP95Latency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="dv-aibol-amantai-8254-app"}[5m]))) > 0.6
+        for: 2m
+        labels: {severity: warning, variant: "alert_p95_ms=600"}
+        annotations:
+          summary: "p95 latency {{ $value | humanizeDuration }} > 600 ms (dv-aibol-amantai-8254-app)"
+          runbook: "kubectl top pods, HPA status, MySQL health"
+  - name: dv-aibol-amantai-8254-platform
+    rules:
+      - alert: PodRestarting
+        expr: increase(kube_pod_container_status_restarts_total{namespace=~"dv-aibol-amantai-8254.*"}[10m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "container {{ $labels.container }} in pod {{ $labels.pod }} restarted in the last 10 min"
+          runbook: "kubectl describe pod, kubectl logs --previous"
+      - alert: MySQLDown
+        expr: mysql_up{job="mysqld"} == 0 or up{job="mysqld"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "MySQL dv-aibol-amantai-8254-mysql not reachable from mysqld-exporter"
+          runbook: "kubectl logs dv-aibol-amantai-8254-mysql-0, ops/healthcheck.sh"

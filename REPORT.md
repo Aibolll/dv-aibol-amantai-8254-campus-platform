@@ -23,8 +23,8 @@ Evidence files are in `docs/evidence/` (flat folder, `NN-<section>-<description>
 | password_min_length | 16 | `.env.example`, `app/security.py` (DEFAULT_MIN_LENGTH=16), `app/config.py` (default 16), `ops/check_password_policy.sh` + CI job `password-policy`, `tests/test_app.py`, _TODO: MySQL validate_password_ |
 | password_require_symbol | no | `app/security.py` (DEFAULT_REQUIRE_SYMBOL=False), `app/config.py` (PASSWORD_REQUIRE_SYMBOL=false), CI job `password-policy`, _TODO: MySQL validate_password.special_char_count=0_ |
 | hpa_cpu_target | 60 | `k8s/app/hpa.yaml` (`averageUtilization: 60`), evidence 30 |
-| alert_error_rate_pct | 5 | _TODO: Prometheus rules_ |
-| alert_p95_ms | 600 | _TODO: Prometheus rules_ |
+| alert_error_rate_pct | 5 | `k8s/monitoring/alert-rules.yml` (`AppHigh5xxRate` … `> 0.05`), evidence 46 |
+| alert_p95_ms | 600 | `k8s/monitoring/alert-rules.yml` (`AppHighP95Latency` … `> 0.6`), evidence 46 |
 | backup_cron_utc | `53 4 * * *` | `k8s/backup/cronjob.yaml` (`schedule: "53 4 * * *"`, `timeZone: Etc/UTC`), ADR 0004, evidence 38 |
 | backup_retention_days | 30 | `terraform/variables.tf` (`backup_retention_days`), `terraform/registry_storage.tf` (S3 lifecycle expiration + noncurrent expiration 30 days) |
 
@@ -317,7 +317,37 @@ No image (CVE) exceptions.
 Lesson: unit tests were changed together with the code, so they could not catch the weakening; the independent gate checks the running app against the fixed variant examples and caught it.
 
 ## 10. Monitoring
-_TODO_
+Prometheus runs in the cluster (ADR `docs/adr/0006-monitoring-prometheus-in-cluster.md`, manifests `k8s/monitoring/`, deployed 2026-12-13 20:31 UTC).
+
+| Item | Implementation | Evidence |
+|---|---|---|
+| App `/metrics` (RED) | `http_requests_total{method,route,status}` (rate, errors), histogram `http_request_duration_seconds` (duration), `db_up`, `booths_total`; every replica scraped by pod discovery | `44-monitoring-prometheus-targets.txt` |
+| Node metrics | node-exporter DaemonSet: CPU, memory, disk of `/` and `/mnt/k3s-data` | 44 |
+| MySQL metrics | mysqld-exporter as `app_ro` (`mysql_up` = 1) | 44 |
+| Pod restarts | kube-state-metrics (`kube_pod_container_status_restarts_total`) | 44, 47 |
+| Alert rules (4) | `AppHigh5xxRate` > 5 % (2 min), `AppHighP95Latency` > 600 ms (2 min), `PodRestarting`, `MySQLDown`; `promtool check rules`: SUCCESS | `46-monitoring-alert-rules.txt` |
+| Alert fired on purpose | SIGTERM to PID 1 in ONE app replica under k6 load → `PodRestarting` **firing** 7 s later (`ALERTS{alertstate="firing"}`) | `47-monitoring-alert-fired.txt`, screenshot `47-monitoring-alert-firing.png` |
+| `/metrics` not public | Traefik `ipAllowList` (127.0.0.1 only) on the `/metrics` path: 403 from the internet (checked from the student's PC), 200 before | 46 |
+| Dashboard JSON | `k8s/monitoring/grafana/dashboard-career-fair-booths.json`, 11 panels: RED, pod restarts, node CPU / memory / disk, MySQL up, 5xx ratio | screenshot 45 (after the Grafana module) |
+| Retention | Prometheus 3 days / 1 GB on a 2Gi PVC (small disk, demo period) | ADR 0006 |
+| Footprint | ≈ 74 MiB in use for the whole stack; node memory 50 % | 44 |
+
+Honest result of the alert test: k6 counted **29 of 7200 failed requests (0.40 %)**.
+- The process died abruptly, so the preStop hook (which runs only when the kubelet stops a pod) was skipped.
+- Traefik kept routing to the dying pod until readiness removed it.
+- The errors happened at the proxy, so the app counted no 5xx and `AppHigh5xxRate` stayed inactive.
+- Planned rollouts had 0 failures (evidence 31, 32).
+- Next step: add Traefik metrics to the 5xx alert.
+
+Accepted exceptions (ADR 0006, `.trivyignore.yaml`):
+- the node-exporter namespace is the only PSA exception (read-only hostPath, KSV-0121);
+- CVE-2026-78661 in mysqld-exporter v0.21.0: no fixed release yet.
+
+Limitations:
+- no Alertmanager (alerts are visible in Prometheus and Grafana);
+- no dedicated `exporter` MySQL account (it would need a new secret).
+
+_TODO: Grafana deployment (separate module), screenshots 44, 45, 47._
 
 ## 11. Logging (Loki + Alloy)
 _TODO_
@@ -371,7 +401,9 @@ _TODO: `54-iac-destroy-reapply.txt`._
 
 | [0005](docs/adr/0005-secret-rotation.md) | rotation of the `backup` password end to end (old one rejected 1045, new one accepted); runbook for a leaked `app_rw` password |
 
-_TODO: 0006 Loki + Alloy, 0007 how secrets reach pods._
+| [0006](docs/adr/0006-monitoring-prometheus-in-cluster.md) | Prometheus + exporters in the cluster, retention 3 days, no Alertmanager / ALB / CloudWatch; PSA exception for node-exporter only; mysqld-exporter as `app_ro`; accepted CVE |
+
+_TODO: 0007 Loki + Alloy, 0008 how secrets reach pods._
 
 ## 15. Cost and teardown
 AWS Pricing Calculator (screenshot `55-docs-cost-estimate.png`), us-east-1, if everything ran 24/7: Amazon EC2 (t3.medium + EBS) **$34.37/month** + AWS Secrets Manager (6 secrets) **$2.40/month** = **$36.77/month** ($441.24 for 12 months). Real lab usage is far lower because the instance runs only during sessions (≈ $0.056/h up, ≈ $0.009/h stopped; see `COST_LOG.md`).

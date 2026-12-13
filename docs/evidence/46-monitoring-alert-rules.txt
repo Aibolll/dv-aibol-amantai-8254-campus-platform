@@ -1,0 +1,21 @@
+curl http://<prometheus ClusterIP>:9090/api/v1/rules ; curl http://34.229.227.252/metrics from the student's PC  # rules file: k8s/monitoring/alert-rules.yml
+2026-12-13 20:44:51 UTC
+
+Variant thresholds: AppHigh5xxRate > 0.05 (alert_error_rate_pct = 5), AppHighP95Latency > 0.6 s (alert_p95_ms = 600).
+Own rules: PodRestarting (any container restart in our namespaces in 10 min), MySQLDown (mysql_up == 0 or exporter down).
+promtool check rules alert-rules.yml: SUCCESS: 4 rules found.
+
+### RULES (GET /api/v1/rules)
+dv-aibol-amantai-8254-app        AppHigh5xxRate       state=inactive health=ok for=120s  expr: sum(rate(http_requests_total{job="dv-aibol-amantai-8254-app",status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total{job="dv-aibol-amantai-8254-app"}[5m])), 0.000000001) > 0.05
+dv-aibol-amantai-8254-app        AppHighP95Latency    state=inactive health=ok for=120s  expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="dv-aibol-amantai-8254-app"}[5m]))) > 0.6
+dv-aibol-amantai-8254-platform   PodRestarting        state=firing   health=ok for=0s  expr: increase(kube_pod_container_status_restarts_total{namespace=~"dv-aibol-amantai-8254.*"}[10m]) > 0
+dv-aibol-amantai-8254-platform   MySQLDown            state=inactive health=ok for=60s  expr: mysql_up{job="mysqld"} == 0 or up{job="mysqld"} == 0
+
+### /metrics is not public (checked from the student's PC over the internet, not from the node)
+--- from the student's PC (public internet), 2026-12-13 20:35:42 UTC, my public IP is not printed
+GET http://34.229.227.252/metrics -> 403
+GET http://34.229.227.252/metrics/ -> 403
+GET http://34.229.227.252/healthz -> 200
+GET http://34.229.227.252/readyz -> 200
+GET http://34.229.227.252/api/booths -> 200
+Before the block (20:34 UTC) GET /metrics returned 200. Prometheus scrapes the pods directly and is not affected.
