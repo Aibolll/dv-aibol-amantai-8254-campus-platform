@@ -14,7 +14,7 @@ Rules:
 | 01 | `01-docker-compose-ps.txt` | compose: app + MySQL 8.4 healthy, MySQL port not published | 5 | done |
 | 02 | `02-docker-compose-healthz-readyz.txt` | local `/healthz` 200, `/readyz` 200 (db+storage) | 5 | done |
 | 03 | `03-docker-compose-booths-api.txt` | theme: POST/GET `/api/booths`, `/info` app = Career Fair Booths | 0, 5 | done |
-| 04 | `04-git-branch-protection.txt` | `gh api .../branches/main/protection`: PR required, 1 check, no force-push | 3 | todo |
+| 04 | `04-git-branch-protection.txt` | `gh api .../branches/main/protection`: PR required, 1 check, no force-push | 3 | done |
 | 05 | `05-git-branch-protection.png` | GitHub Settings → Branches → rule for `main` | 3 | screenshot needed from student |
 | 06 | `06-git-issues-list.txt` | `gh issue list --state all`: issues per block | 3 | todo |
 | 07 | `07-git-merged-prs.txt` | `gh pr list --state merged`: ≥ 8 merged PRs | 3 | todo |
