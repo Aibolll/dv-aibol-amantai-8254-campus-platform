@@ -1,0 +1,25 @@
+# Variant: scale on CPU, target 60% of the CPU request (100m -> scale out above ~60m per pod).
+# max 4 replicas x 256Mi limit keeps the app within the t3.medium memory budget.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: dv-aibol-amantai-8254-app
+  labels:
+    app.kubernetes.io/name: dv-aibol-amantai-8254-app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: dv-aibol-amantai-8254-app
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
