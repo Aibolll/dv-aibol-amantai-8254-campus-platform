@@ -4,7 +4,7 @@ global:
   scrape_interval: 15s
 
 scrape_configs:
-  - job_name: campus-app
+  - job_name: dv-aibol-amantai-8254-app
     metrics_path: /metrics
     static_configs:
       - targets: ["app:8000"]

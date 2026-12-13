@@ -11,11 +11,14 @@ class Base(DeclarativeBase):
     pass
 
 
-class Item(Base):
-    __tablename__ = "items"
+class Booth(Base):
+    """A career fair booth: which company stands where."""
+
+    __tablename__ = "booths"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    title: Mapped[str] = mapped_column(String(200))
+    company: Mapped[str] = mapped_column(String(200))
+    booth_number: Mapped[str] = mapped_column(String(20), default="")
     description: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None))
     attachment_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
@@ -45,6 +48,6 @@ class Database:
         except Exception:
             return False
 
-    def count_items(self) -> int:
+    def count_booths(self) -> int:
         with self.session() as s:
-            return s.scalar(select(func.count()).select_from(Item)) or 0
+            return s.scalar(select(func.count()).select_from(Booth)) or 0

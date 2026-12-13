@@ -1,6 +1,6 @@
 {
   "uid": "campus-app",
-  "title": "campus-app",
+  "title": "dv-aibol-amantai-8254 Career Fair Booths",
   "schemaVersion": 39,
   "time": { "from": "now-30m", "to": "now" },
   "refresh": "10s",
@@ -24,10 +24,10 @@
       "targets": [{ "expr": "sum(rate(http_requests_total{status=~\"5..\"}[1m]))", "legendFormat": "5xx" }]
     },
     {
-      "id": 4, "type": "stat", "title": "Items in DB",
+      "id": 4, "type": "stat", "title": "Booths in DB",
       "gridPos": { "x": 12, "y": 8, "w": 6, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "max(items_total)" }]
+      "targets": [{ "expr": "max(booths_total)" }]
     },
     {
       "id": 5, "type": "stat", "title": "DB up",

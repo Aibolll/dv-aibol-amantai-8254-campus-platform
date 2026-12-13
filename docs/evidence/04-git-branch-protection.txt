@@ -1,0 +1,4 @@
+$ gh api repos/Aibolll/dv-aibol-amantai-8254-campus-platform/branches/main/protection --jq '{required_checks: .required_status_checks.contexts, strict: .required_status_checks.strict, pr_required: (.required_pull_request_reviews != null), force_push: .allow_force_pushes.enabled, deletions: .allow_deletions.enabled, conversation_resolution: .required_conversation_resolution.enabled}'
+2026-12-13 11:51:23 UTC
+{"conversation_resolution":true,"deletions":false,"force_push":false,"pr_required":true,"required_checks":["test"],"strict":true}
+[exit code: 0]

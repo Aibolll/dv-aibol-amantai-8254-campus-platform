@@ -1,7 +1,7 @@
 apiVersion: 1
 providers:
-  - name: campus
-    folder: campus-app
+  - name: career-fair-booths
+    folder: dv-aibol-amantai-8254
     type: file
     options:
       path: /var/lib/grafana/dashboards
