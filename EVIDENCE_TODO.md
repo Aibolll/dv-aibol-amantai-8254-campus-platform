@@ -22,8 +22,8 @@ Rules:
 | 08 | `08-git-tags-releases.txt` | `git tag -l`, `gh release list`: v0.1.0, v0.2.0, v1.0.0, final | 3 | todo |
 | 09 | `09-ci-gitleaks-full-history.txt` | `gitleaks detect` over full history: no leaks | 8, 9 | done |
 | 10 | `10-ci-pr-checks-green.png` | PR page with all required checks green | 9, 12 | screenshot needed from student |
-| 11 | `11-ci-pr-blocked-by-gate.png` | failed run of PR #6: `password-policy` red, open https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/actions/runs/49108903016 | 9 | screenshot needed from student |
-| 12 | `12-ci-pr-gate-fixed.png` | PR #6 page after the fix: all 6 checks green, "Merge" enabled | 9 | screenshot needed from student |
+| 11 | `11-ci-pr-blocked-by-gate.png` | PR #6 run 49108903016: `password-policy` red, log `FAIL weak ACCEPTED (len 19)`, other 5 checks green | 9 | done |
+| 12 | `12-ci-pr-gate-fixed.png` | PR #6 run 49109359365 after the fix: all 6 checks green, status Success | 9 | done |
 | 13 | `13-ci-trivy-image-scan.txt` | Trivy image scan HIGH/CRITICAL result (+ accepted exceptions) | 9 | done |
 | 14 | `14-ci-pip-audit.txt` | pip-audit result | 9 | done |
 | 15 | `15-ci-iac-scan.txt` | trivy config on `terraform/` and `k8s/` | 9 | partial: Dockerfile only, re-capture after terraform/ + k8s/ exist |
@@ -72,3 +72,4 @@ Rules:
 | 58 | `58-ci-pr6-blocked-by-password-gate.txt` | PR #6: `password-policy` fail (no-digit weak accepted), `mergeStateStatus: BLOCKED` | 9 | done |
 | 59 | `59-git-enforce-admins.txt` | branch protection: `enforce_admins: true`, 6 required checks | 3 | done |
 | 60 | `60-ci-pr6-gate-fixed.txt` | PR #6 after fix: all checks pass, `mergeStateStatus: CLEAN` | 9 | done |
+| 61 | `61-ci-pr4-actions-runs-green.png` | Actions list: PR #4 (security gates) runs green, history of green runs | 9, 12 | done |
