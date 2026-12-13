@@ -12,6 +12,7 @@ resources:
   - kube-state-metrics.yaml
   - node-exporter.yaml
   - mysqld-exporter.yaml
+  - grafana.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
@@ -21,3 +22,12 @@ configMapGenerator:
   - name: dv-aibol-amantai-8254-prometheus-rules
     namespace: dv-aibol-amantai-8254-monitoring
     files: [alert-rules.yml]
+  - name: dv-aibol-amantai-8254-grafana-datasources
+    namespace: dv-aibol-amantai-8254-monitoring
+    files: [datasource.yaml=grafana/datasource.yaml]
+  - name: dv-aibol-amantai-8254-grafana-dashboard-providers
+    namespace: dv-aibol-amantai-8254-monitoring
+    files: [dashboards.yaml=grafana/dashboards.yaml]
+  - name: dv-aibol-amantai-8254-grafana-dashboards
+    namespace: dv-aibol-amantai-8254-monitoring
+    files: [grafana/dashboard-career-fair-booths.json]

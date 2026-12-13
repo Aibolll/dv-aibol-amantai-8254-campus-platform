@@ -10,6 +10,7 @@
 #                                       backup-password   (init Job only; the MySQL pod mounts root-password only)
 #   dv-aibol-amantai-8254-mysql-backup  backup-password   (backup CronJob: nothing else)
 #   dv-aibol-amantai-8254-app-secrets   db-password (= app_rw), secret-key
+#   dv-aibol-amantai-8254-grafana       admin-password (namespace dv-aibol-amantai-8254-monitoring, if it exists)
 #
 # Usage: ops/sync_secrets.sh [instance-id]    (namespace must exist: ops/k8s_apply.sh k8s/namespace.yaml)
 # Exit:  non-zero if a secret is missing/empty or kubectl fails.
@@ -56,10 +57,19 @@ k create secret generic "$P-mysql-backup" \
   --from-file=backup-password=<(printf '%s' "$bk") \
   --dry-run=client -o yaml | k label --local -f - app.kubernetes.io/part-of=$P managed-by=ops-sync-secrets -o yaml \
   | k apply -f -
+if k3s kubectl get ns "$NS-monitoring" >/dev/null 2>&1; then
+  gp=$(get grafana-admin-password)
+  k3s kubectl -n "$NS-monitoring" create secret generic "$P-grafana" \
+    --from-file=admin-password=<(printf '%s' "$gp") \
+    --dry-run=client -o yaml | k3s kubectl label --local -f - app.kubernetes.io/part-of=$P managed-by=ops-sync-secrets -o yaml \
+    | k3s kubectl apply -f -
+  unset gp
+fi
 unset root admin rw ro key bk
 
 echo "--- synced (value lengths only, values never printed) ---"
 for s in "$P-mysql" "$P-mysql-backup" "$P-app-secrets"; do
   k get secret "$s" -o go-template='{{.metadata.name}}:{{range $k, $v := .data}} {{$k}}=***({{len (base64decode $v)}} chars){{end}}{{"\n"}}'
 done
+k3s kubectl -n "$NS-monitoring" get secret "$P-grafana" -o go-template='{{.metadata.name}} (monitoring):{{range $k, $v := .data}} {{$k}}=***({{len (base64decode $v)}} chars){{end}}{{"\n"}}' 2>/dev/null || true
 REMOTE

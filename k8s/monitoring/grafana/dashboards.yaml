@@ -1,0 +1,10 @@
+# Dashboards provisioned from the ConfigMap dv-aibol-amantai-8254-grafana-dashboards (JSON in git).
+apiVersion: 1
+providers:
+  - name: dv-aibol-amantai-8254
+    folder: dv-aibol-amantai-8254
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana-dashboards

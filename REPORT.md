@@ -338,7 +338,8 @@ Prometheus runs in the cluster (ADR `docs/adr/0006-monitoring-prometheus-in-clus
 | Alert rules (4) | `AppHigh5xxRate` > 5 % (2 min), `AppHighP95Latency` > 600 ms (2 min), `PodRestarting`, `MySQLDown`; `promtool check rules`: SUCCESS | `46-monitoring-alert-rules.txt` |
 | Alert fired on purpose | SIGTERM to PID 1 in ONE app replica under k6 load → `PodRestarting` **firing** 7 s later (`ALERTS{alertstate="firing"}`) | `47-monitoring-alert-fired.txt`, screenshot `47-monitoring-alert-firing.png` |
 | `/metrics` not public | Traefik `ipAllowList` (127.0.0.1 only) on the `/metrics` path: 403 from the internet (checked from the student's PC), 200 before | 46 |
-| Dashboard JSON | `k8s/monitoring/grafana/dashboard-career-fair-booths.json`, 11 panels: RED, pod restarts, node CPU / memory / disk, MySQL up, 5xx ratio | screenshot 45 (after the Grafana module) |
+| Grafana | 13.3.3, ClusterIP only (no Ingress, SSM port forwarding), PSA restricted, non-root, admin password from Secrets Manager via `__FILE`, anonymous access off (401); datasource and dashboard provisioned from git; 258 MiB of a 512Mi limit | `79-monitoring-grafana-provisioned.txt`, screenshot `45-monitoring-grafana-dashboard.png` |
+| Dashboard JSON | `k8s/monitoring/grafana/dashboard-career-fair-booths.json`, 11 panels: RED, pod restarts, node CPU / memory / disk, MySQL up, 5xx ratio | 79, 45 |
 | Retention | Prometheus 3 days / 1 GB on a 2Gi PVC (small disk, demo period) | ADR 0006 |
 | Footprint | ≈ 74 MiB in use for the whole stack; node memory 50 % | 44 |
 
@@ -354,10 +355,10 @@ Accepted exceptions (ADR 0006, `.trivyignore.yaml`):
 - CVE-2026-78661 in mysqld-exporter v0.21.0: no fixed release yet.
 
 Limitations:
-- no Alertmanager (alerts are visible in Prometheus and Grafana);
+- no Alertmanager (alerts are visible in Prometheus and Grafana); accepted 6 HIGH CVEs in `grafana/grafana:13.3.3` (ADR 0006);
 - no dedicated `exporter` MySQL account (it would need a new secret).
 
-_TODO: Grafana deployment (separate module), screenshots 44, 45, 47._
+_TODO: screenshots 44, 45, 47 (SSM port forwarding)._
 
 ## 11. Logging (Loki + Alloy)
 _TODO_

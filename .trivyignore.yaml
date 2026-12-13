@@ -31,6 +31,36 @@ misconfigurations:
       node uses the shared LabRole. Data is still encrypted at rest, versioned, TLS-only and not public.
 
 vulnerabilities:
+  - id: CVE-2026-140044
+    statement: >-
+      grafana/grafana:13.3.3 (newest 13.3.x, 2026-12-13): busybox / ssl_client (alpine 1.37.0-r31, fixed r32): BusyBox HTTP information disclosure; Grafana does not run busybox httpd. Grafana runs in-cluster only
+      (ClusterIP, no Ingress, SSM port forwarding), non-root uid 472, read-only root FS, all capabilities
+      dropped, admin password from Secrets Manager. Re-scan on the next Grafana patch. ADR 0006.
+  - id: CVE-2026-107494
+    statement: >-
+      grafana/grafana:13.3.3 (newest 13.3.x, 2026-12-13): libcrypto3 / libssl3 3.5.9-r0 (fixed 3.5.10-r0): OpenSSL DoS via QUIC frames; Grafana serves plain HTTP inside the cluster, no QUIC. Grafana runs in-cluster only
+      (ClusterIP, no Ingress, SSM port forwarding), non-root uid 472, read-only root FS, all capabilities
+      dropped, admin password from Secrets Manager. Re-scan on the next Grafana patch. ADR 0006.
+  - id: CVE-2026-124709
+    statement: >-
+      grafana/grafana:13.3.3 (newest 13.3.x, 2026-12-13): libcrypto3 / libssl3 (fixed 3.5.9-r2): OpenSSL memory leak in QUIC; no QUIC used. Grafana runs in-cluster only
+      (ClusterIP, no Ingress, SSM port forwarding), non-root uid 472, read-only root FS, all capabilities
+      dropped, admin password from Secrets Manager. Re-scan on the next Grafana patch. ADR 0006.
+  - id: CVE-2026-137181
+    statement: >-
+      grafana/grafana:13.3.3 (newest 13.3.x, 2026-12-13): github.com/openfga/openfga v1.18.3 (fixed 1.23.0) in the grafana binary: unauthorized access in OpenFGA; reachable only by logged-in users, anonymous access and sign-up are disabled, ClusterIP only. Grafana runs in-cluster only
+      (ClusterIP, no Ingress, SSM port forwarding), non-root uid 472, read-only root FS, all capabilities
+      dropped, admin password from Secrets Manager. Re-scan on the next Grafana patch. ADR 0006.
+  - id: CVE-2026-21728
+    statement: >-
+      grafana/grafana:13.3.3 (newest 13.3.x, 2026-12-13): grafana/tempo in the bundled Tempo plugin: DoS via large queries; no Tempo datasource is configured. Grafana runs in-cluster only
+      (ClusterIP, no Ingress, SSM port forwarding), non-root uid 472, read-only root FS, all capabilities
+      dropped, admin password from Secrets Manager. Re-scan on the next Grafana patch. ADR 0006.
+  - id: CVE-2026-28377
+    statement: >-
+      grafana/grafana:13.3.3 (newest 13.3.x, 2026-12-13): grafana/tempo in the bundled Tempo plugin: S3 information disclosure; no Tempo datasource is configured. Grafana runs in-cluster only
+      (ClusterIP, no Ingress, SSM port forwarding), non-root uid 472, read-only root FS, all capabilities
+      dropped, admin password from Secrets Manager. Re-scan on the next Grafana patch. ADR 0006.
   - id: CVE-2026-78661
     paths:
       - "bin/mysqld_exporter"   # binary inside prom/mysqld-exporter:v0.21.0 (k8s/monitoring/mysqld-exporter.yaml)

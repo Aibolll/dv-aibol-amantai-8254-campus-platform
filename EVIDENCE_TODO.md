@@ -93,6 +93,7 @@ Rules:
 | 76 | `76-db-test-row-cleanup.txt` | app pods connect as `app_rw` (processlist); test row "Evidence Corp" of 36 deleted as admin, before/after | 7 | done |
 | 77 | `77-k8s-app-browser.png` | browser: `http://<public IP>/info`, version 0.1.0, pod name | 6 | done |
 | 78 | `78-db-s3-backup-object.png` | S3 console → `dv-aibol-amantai-8254-backups-633116844163` → `mysql/career_fair/…` → backup object: size, Server-side encryption, Checksum SHA-256 | 7 | done |
+| 79 | `79-monitoring-grafana-provisioned.txt` | Grafana health, datasource Prometheus OK, dashboard provisioned (11 panels), anonymous 401, ClusterIP, memory | 10 | done |
 
 ## Screenshots the student must take (Claude cannot)
 
@@ -101,7 +102,7 @@ Already taken: 00, 05, 10, 11, 12, 51, 52, 52b, 55, 57, 61, 63, 64, 65, 66, 67, 
 | # | File | When | Where / how |
 |---|---|---|---|
 | 44 | `44-monitoring-prometheus-targets.png` | after SSM port forwarding works | `aws ssm start-session --target i-03dcb2a55ca51ff6e --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters host=<prometheus ClusterIP>,portNumber=9090,localPortNumber=9090` → http://localhost:9090 → Status → Target health: all UP |
-| 45 | `45-monitoring-grafana-dashboard.png` | after the Grafana module (morning) | Grafana → dashboard Career Fair Booths - dv-aibol-amantai-8254 |
+| 45 | `45-monitoring-grafana-dashboard.png` | Grafana is deployed; needs session-manager-plugin | `aws ssm start-session --target i-03dcb2a55ca51ff6e --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters host=<grafana ClusterIP>,portNumber=3000,localPortNumber=3000` → http://localhost:3000, login admin (password from the Secrets Manager console, never in the screenshot) → dashboard Career Fair Booths - dv-aibol-amantai-8254 (k3s) |
 | 47 | `47-monitoring-alert-firing.png` | within 10 min after a restart (PodRestarting has a 10-min window) | Prometheus http://localhost:9090/alerts → PodRestarting FIRING (re-trigger with the same python SIGTERM command if the window passed) |
 | 49 | `49-logging-request-id-grafana.png` | logging module | Grafana → Explore → Loki, request_id query |
 
@@ -120,7 +121,7 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | 7 | 7 Database | done (33–40, 76, 78); MySQL server upgrade 8.4.6 → 8.4.13.1 optional | — |
 | 8 | 8 Secret management | done (41, 42, 43, ECR timer); ADR "how secrets reach pods" left | docs module |
 | 9 | 9 Security CI gates | re-capture 15 with `terraform/` + `k8s/` scanned | k8s manifests |
-| 10 | 10 Monitoring | Prometheus, exporters, 4 alerts, fired alert, dashboard JSON done (44 txt, 46, 47 txt); Grafana + screenshots 44, 45, 47 left | Grafana module, student |
+| 10 | 10 Monitoring | done (44 txt, 46, 47 txt, 79, Grafana); screenshots 44, 45, 47 left | student (SSM port forwarding) |
 | 11 | 11 Logging | whole section (evidence 48–50) | logging module |
 | 12 | 12 CI/CD | whole section (evidence 51, 52) | CD module |
 | 13 | 13 Terraform | evidence 54 (destroy → re-apply) | end of project |
