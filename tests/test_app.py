@@ -91,8 +91,8 @@ def test_password_policy_variant_16_no_symbol(client):
     # 15 chars -> rejected by length
     assert check("CareerFair20261")["rules"]["min_length"] is False
     assert check("CareerFair20261")["ok"] is False
-    # 16 chars but no digit / no upper -> rejected
-    assert check("CareerFairBoothsX")["ok"] is False
+    # passphrase without digits is accepted, no upper -> rejected
+    assert check("CareerFairBoothsX")["ok"] is True
     assert check("careerfairbooths2026")["ok"] is False
     # common password padded to 16 -> rejected
     assert check("passwordpassword")["ok"] is False

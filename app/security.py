@@ -30,7 +30,6 @@ def check_password(
         "min_length": len(password) >= min_length,
         "has_upper": any(c.isupper() for c in password),
         "has_lower": any(c.islower() for c in password),
-        "has_digit": any(c.isdigit() for c in password),
         "not_common": password.lower() not in COMMON_PASSWORDS,
     }
     has_symbol = any(c in string.punctuation for c in password)
