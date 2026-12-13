@@ -26,7 +26,7 @@ Rules:
 | 12 | `12-ci-pr-gate-fixed.png` | PR #6 run 49109359365 after the fix: all 6 checks green, status Success | 9 | done |
 | 13 | `13-ci-trivy-image-scan.txt` | Trivy image scan HIGH/CRITICAL result (+ accepted exceptions) | 9 | done |
 | 14 | `14-ci-pip-audit.txt` | pip-audit result | 9 | done |
-| 15 | `15-ci-iac-scan.txt` | trivy config on `terraform/` and `k8s/` | 9 | partial: Dockerfile only, re-capture after terraform/ + k8s/ exist |
+| 15 | `15-ci-iac-scan.txt` | trivy config on `terraform/` and `k8s/` | 9 | done (re-captured 2026-12-13: whole repo, exit 0, 3 scoped exceptions) |
 | 16 | `16-ci-password-policy-job.txt` | weak passwords rejected, strong accepted (min 16, no symbol) | 7, 9 | done |
 | 17 | `17-iac-terraform-plan.txt` | first `terraform plan`: 44 to add, all names with prefix, secrets `(sensitive value)` | 13 | done |
 | 18 | `18-iac-terraform-apply.txt` | first `terraform apply`: network, EC2, ECR, secrets created; `aws_s3_bucket` failed (Learner Lab SCP denies `s3:GetBucketObjectLockConfiguration`) | 13 | done |
@@ -110,7 +110,7 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 
 | # | Report § | What is missing | Blocked by |
 |---|---|---|---|
-| 1 | 1 Architecture | Mermaid diagram (public/private marked), components, request flow | k8s manifests |
+| 1 | 1 Architecture | done (Mermaid in README and REPORT) | — |
 | 2 | 2 Linux operations | done (scripts, CronJob, troubleshooting, 53) | — |
 | 3 | 3 Git workflow | ≥ 8 merged PRs (07), tags v0.1.0 / v0.2.0 / v1.0.0 + Releases + `CHANGELOG.md` (08), tag `final`, issues list (06) | more modules |
 | 4 | 4 Cloud and network | done (main RT tagged, intra-VPC rule removed 16:47 UTC, 22 re-captured); only screenshot 64 to re-take | student |
@@ -123,6 +123,6 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | 11 | 11 Logging | whole section (evidence 48–50) | logging module |
 | 12 | 12 CI/CD | whole section (evidence 51, 52) | CD module |
 | 13 | 13 Terraform | evidence 54 (destroy → re-apply) | end of project |
-| 14 | 14 ADRs | 0003 Loki + Alloy, 0004 secrets to pods, 0005 backup strategy (0001, 0002 done) | respective modules |
+| 14 | 14 ADRs | done: 0001–0008 (no Loki ADR, logging not built) | — |
 | 15 | 15 Cost and teardown | COST_LOG summary, final destroy (56) | end of project |
-| 16 | 16 Reflection | what went well / hard / change, external sources, AI usage | end of project |
+| 16 | 16 Reflection | done | — |

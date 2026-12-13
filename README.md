@@ -12,6 +12,54 @@ CI/CD with security gates, Prometheus/Grafana monitoring and Loki/Alloy logging.
 > Built from the course template
 > [weeebdev-edu/css4003-final-project](https://github.com/weeebdev-edu/css4003-final-project).
 
+Career Fair Booths is a small REST API for a career fair: booths (company, booth number, description, attachments in S3). It runs "in production" on a single-node k3s cluster in AWS (Learner Lab), with self-hosted MySQL, backups, secrets from AWS Secrets Manager, monitoring, CI security gates and a release pipeline with an approval gate. Course project CSS4003 DevOps 2, variant `dv-aibol-amantai-8254`.
+
+## Architecture
+Public part: orange; private part: green. Only 80/443 are open from the internet. MySQL, Prometheus and Grafana are ClusterIP only.
+
+```mermaid
+flowchart LR
+  user([Internet user]) -->|HTTP 80/443 only| sg
+  dev([Student laptop<br/>lab keys in env]) -->|SSM Run Command / port forwarding| node
+  gh[GitHub Actions<br/>ci → cd → release<br/>Environment production] -.->|release assets + approval| dev
+  dev -->|ops/deploy.sh: push image| ecr[(ECR<br/>dv-aibol-amantai-8254-app<br/>immutable tags)]
+  subgraph aws[AWS us-east-1 · VPC 10.148.0.0/16]
+    subgraph pub[PUBLIC subnet 10.148.1.0/24]
+      sg{{SG: 80/443 from 0.0.0.0/0<br/>no 22, 3306, 6443}}
+      sg --> node
+      subgraph node[EC2 t3.medium · k3s single node · LabInstanceProfile]
+        traefik[Traefik ingress<br/>/metrics → 403]
+        subgraph ns[ns dv-aibol-amantai-8254 · PSA restricted]
+          app[app Deployment ×2<br/>HPA 60 % CPU]
+          db[(MySQL 8.4 StatefulSet<br/>PVC · ClusterIP only)]
+          bk[CronJob backup<br/>53 4 * * * UTC]
+          mx[mysqld-exporter]
+        end
+        subgraph mon[ns …-monitoring · PSA restricted · ClusterIP only]
+          prom[Prometheus<br/>4 alert rules] --- graf[Grafana]
+        end
+        nex[node-exporter<br/>ns …-node-exporter]
+        traefik --> app --> db
+        bk --> db
+        mx --> db
+        prom -.->|scrape| app & mx & nex
+      end
+    end
+    subgraph priv[PRIVATE subnet 10.148.2.0/24]
+      empty[no instances, no NAT<br/>ADR 0001]
+    end
+  end
+  node -->|instance role, IMDSv2| sm[(Secrets Manager<br/>dv-aibol-amantai-8254/*)]
+  bk -->|gzip + SHA-256| s3[(S3 backups<br/>versioned · SSE · 30-day lifecycle)]
+  node -->|pull with 12 h token| ecr
+  classDef public fill:#ffe9d6,stroke:#d9822b
+  classDef private fill:#e3f2e3,stroke:#3c8c3c
+  class pub public
+  class priv private
+```
+
+Request path: client → SG 80 → Traefik → Service `dv-aibol-amantai-8254-app` → one of 2 app pods → MySQL (ClusterIP, NetworkPolicy admits only pods labelled `mysql-client`). Each request gets an `X-Request-ID` that appears in the app log line.
+
 ## My variant
 
 | Field | Value |
@@ -102,6 +150,45 @@ ops/healthcheck.sh
 | backup missing | `k3s kubectl -n dv-aibol-amantai-8254 get cronjob,jobs`, `logs job/<job> -c dump`, `-c upload`; `aws s3 ls s3://dv-aibol-amantai-8254-backups-633116844163/mysql/career_fair/ --recursive` | node stopped at 04:53 UTC → `ops/backup.sh` |
 | data lost | `ops/restore.sh --verify latest` (test on a temporary copy), then `ops/restore.sh --to-production <key> --confirm-overwrite` | take `ops/backup.sh` first |
 | bad release | `k3s kubectl -n dv-aibol-amantai-8254 rollout undo deploy/dv-aibol-amantai-8254-app` | `rollout history`, `/info` version |
+
+## Deploy from zero (AWS Learner Lab)
+Prerequisite: the lab keys are set as environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`). Never put them into a file.
+
+1. `terraform -chdir=terraform init && terraform -chdir=terraform plan -out=tfplan`, review the plan, then `terraform -chdir=terraform apply tfplan` and delete `tfplan`. This creates the VPC, SG, the EC2 node with k3s (user data), ECR, the S3 bucket and the secrets.
+2. `ops/node_exec.sh <<< 'k3s kubectl get nodes -o wide'`: the node is Ready.
+3. `ops/ecr_refresh.sh install`: a systemd timer refreshes the ECR pull secret every 6 h.
+4. `ops/k8s_apply.sh k8s/namespace.yaml`, then `ops/sync_secrets.sh`: Secrets Manager → Kubernetes Secrets (only lengths are printed).
+5. `ops/k8s_apply.sh` with `k8s/mysql`, then `k8s/app`, `k8s/backup`, `k8s/monitoring`.
+6. `ops/healthcheck.sh`: every check OK. The app answers at `http://<node public IP>/` (the IP changes after every lab restart).
+
+**Grafana and Prometheus** have no Ingress. Use SSM port forwarding (needs `session-manager-plugin`):
+`aws ssm start-session --target <instance id> --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters host=<ClusterIP>,portNumber=3000,localPortNumber=3000`.
+Grafana login: `admin`, with the password from Secrets Manager `dv-aibol-amantai-8254/grafana-admin-password`.
+
+## Cost
+- **24/7 estimate** (AWS Pricing Calculator, evidence `55-docs-cost-estimate.png`): EC2 t3.medium + EBS **$34.37/month** + Secrets Manager **$2.40/month** = **$36.77/month**.
+- **Actually spent** (hours up × price, `COST_LOG.md`): see the running total there (about $1.4 by the end of 2026-12-13).
+- No NAT gateway, no load balancer, no Elastic IP.
+
+## Teardown (and what happens to the data)
+`terraform -chdir=terraform destroy` removes **everything**, including the data:
+
+| Resource | What happens |
+|---|---|
+| EC2 node + root volume | deleted |
+| EBS data volume (MySQL PVC, Prometheus) | deleted |
+| S3 backup bucket | the destroy step empties **every object version and delete marker**, then deletes the bucket |
+| ECR repository | deleted with all images (`force_delete`) |
+| Secrets Manager secrets | deleted immediately (`recovery_window_in_days = 0`) |
+
+**Before `destroy`, download the latest backup.** S3 is deleted together with all versions, so nothing can be restored afterwards:
+`aws s3 cp s3://dv-aibol-amantai-8254-backups-633116844163/<newest key under mysql/career_fair/> .`
+The dump holds booth data, no passwords. Record the demo video before the destroy.
+
+## Documentation
+- Report: [REPORT.md](REPORT.md). Evidence: `docs/evidence/`, indexed in [EVIDENCE_TODO.md](EVIDENCE_TODO.md). Changes: [CHANGELOG.md](CHANGELOG.md). Rollback: [docs/rollback.md](docs/rollback.md).
+- ADRs: [0001 single-node k3s](docs/adr/0001-single-node-k3s-on-ec2.md), [0002 S3 via CLI (lab SCP)](docs/adr/0002-s3-bucket-via-cli-lab-scp.md), [0003 ECR pull secret timer](docs/adr/0003-ecr-pull-secret-node-timer.md), [0004 backups](docs/adr/0004-mysql-backup-strategy.md), [0005 secret rotation](docs/adr/0005-secret-rotation.md), [0006 monitoring](docs/adr/0006-monitoring-prometheus-in-cluster.md), [0007 CD without cloud keys](docs/adr/0007-cd-without-cloud-keys.md), [0008 secrets to pods](docs/adr/0008-secrets-to-pods-sync-script.md).
+- Demo video: _link added after recording_.
 
 ## Release and rollback
 

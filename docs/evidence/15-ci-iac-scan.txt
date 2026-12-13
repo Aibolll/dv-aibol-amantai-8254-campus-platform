@@ -1,21 +1,85 @@
-$ gh run view --repo Aibolll/dv-aibol-amantai-8254-campus-platform --job 151060560930 --log | awk -F'\t' '$2 ~ /trivy config/' | cut -f3- | sed -E 's/^\xEF\xBB\xBF//; s/^[0-9TZ:.-]+ //; s/\x1b\[[0-9;]*m//g; s/\^\[\[[0-9;]*m//g' | grep -vE '^##\[|^\s*$'
-2026-12-13 12:14:04 UTC
-docker run --rm -v "$PWD:/src" "$TRIVY_IMAGE" \
-  config --severity HIGH,CRITICAL --exit-code 1 --ignorefile /src/.trivyignore /src
-shell: /usr/bin/bash -e {0}
-env:
-  TRIVY_IMAGE: aquasec/trivy:0.77.0
-  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.1
-2026-12-13T12:10:55Z	INFO	[misconfig] Misconfiguration scanning is enabled
-2026-12-13T12:10:55Z	INFO	[checks-client] Need to update the checks bundle
-2026-12-13T12:10:55Z	INFO	[checks-client] Downloading the checks bundle...
+docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.77.0 config --severity HIGH,CRITICAL --exit-code 1 --ignorefile /src/.trivyignore.yaml /src   # same as CI job iac-scan; covers terraform/, k8s/, Dockerfile, compose
+2026-12-13 23:08:55 UTC
+
+2026-12-13T23:08:56Z	INFO	[misconfig] Misconfiguration scanning is enabled
+2026-12-13T23:08:56Z	INFO	[checks-client] Need to update the checks bundle
+2026-12-13T23:08:56Z	INFO	[checks-client] Downloading the checks bundle...
+95.25 KiB / 234.57 KiB [------------------------>___________________________________] 40.61% ? p/s ?234.57 KiB / 234.57 KiB [--------------------------------------------------------->] 100.00% ? p/s ?234.57 KiB / 234.57 KiB [--------------------------------------------] 100.00% 1000.48 KiB p/s 400ms2026-12-13T23:09:04Z	INFO	[terraform scanner] Scanning root module	file_path="terraform"
+2026-12-13T23:09:04Z	INFO	Detected config files	num=29
+
 Report Summary
-┌────────────┬────────────┬───────────────────┐
-│   Target   │    Type    │ Misconfigurations │
-├────────────┼────────────┼───────────────────┤
-│ Dockerfile │ dockerfile │         0         │
-└────────────┴────────────┴───────────────────┘
+
+┌────────────────────────────────────────────┬────────────┬───────────────────┐
+│                   Target                   │    Type    │ Misconfigurations │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ Dockerfile                                 │ dockerfile │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/app/configmap.yaml                     │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/app/deployment.yaml                    │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/app/hpa.yaml                           │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/app/ingress-metrics-block.yaml         │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/app/ingress.yaml                       │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/app/service.yaml                       │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/app/serviceaccount.yaml                │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/backup/cronjob.yaml                    │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/backup/networkpolicy-restore-test.yaml │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/backup/restore-test-pod.yaml           │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/monitoring/grafana.yaml                │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/monitoring/kube-state-metrics.yaml     │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/monitoring/mysqld-exporter.yaml        │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/monitoring/namespaces.yaml             │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/monitoring/node-exporter.yaml          │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/monitoring/prometheus.yaml             │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/mysql/configmap.yaml                   │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/mysql/init-job.yaml                    │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/mysql/networkpolicy.yaml               │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/mysql/service.yaml                     │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/mysql/statefulset.yaml                 │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/namespace.yaml                         │ kubernetes │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ terraform                                  │ terraform  │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ terraform/compute.tf                       │ terraform  │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ terraform/network.tf                       │ terraform  │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ terraform/registry_storage.tf              │ terraform  │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ terraform/secrets.tf                       │ terraform  │         0         │
+├────────────────────────────────────────────┼────────────┼───────────────────┤
+│ terraform/security_groups.tf               │ terraform  │         0         │
+└────────────────────────────────────────────┴────────────┴───────────────────┘
 Legend:
 - '-': Not scanned
 - '0': Clean (no security findings detected)
-[exit code: 0]
+
+exit code: 0
+
+=== accepted misconfiguration exceptions (each scoped to one file, reasons in .trivyignore.yaml / ADRs)
+- id: KSV-0121
+- "k8s/monitoring/node-exporter.yaml"
+- id: AWS-0104
+- "terraform/security_groups.tf"
+- id: AWS-0132
+- "terraform/registry_storage.tf"
