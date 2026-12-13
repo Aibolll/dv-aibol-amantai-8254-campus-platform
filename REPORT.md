@@ -240,7 +240,7 @@ Evidence queries ran from a temporary client pod (`mysql-client` label, password
 _TODO: terraform apply of the backup secret, cluster step, evidence 38 (backup run + S3 object) and 40 (restore test)._
 
 ## 8. Secret management
-**Store:** AWS Secrets Manager, 6 secrets `dv-aibol-amantai-8254/{mysql-root,mysql-admin,mysql-app-rw,mysql-app-ro}-password`, `app-secret-key`, `grafana-admin-password` (`terraform/secrets.tf`: `random_password`, 24/48 chars, values never in outputs; evidence `41-secrets-manager-list.txt`, names only).
+**Store:** AWS Secrets Manager, 7 secrets `dv-aibol-amantai-8254/{mysql-root,mysql-admin,mysql-app-rw,mysql-app-ro,mysql-backup}-password`, `app-secret-key`, `grafana-admin-password` (`terraform/secrets.tf`: `random_password`, 24/48 chars, values never in outputs; evidence `41-secrets-manager-list.txt`, names only).
 
 **Delivery (sync script, no manual copying):** `ops/sync_secrets.sh` runs on the node through SSM; the node reads Secrets Manager with its instance profile (no keys on disk), keeps values in shell variables and hands them to `kubectl create secret … --dry-run=client -o yaml | kubectl apply` through `/dev/fd` pipes (not argv, not files). Result: `dv-aibol-amantai-8254-mysql` (4 keys) and `dv-aibol-amantai-8254-app-secrets` (2 keys), labelled `managed-by=ops-sync-secrets`; output shows lengths only (`42-secrets-k8s-synced.txt`). Pods read them as files (`*_FILE`); the MySQL pod mounts only `root-password`. `ops/k8s_apply.sh` refuses to apply any `kind: Secret` from git.
 
@@ -298,7 +298,7 @@ Code in `terraform/` (Terraform ≥ 1.6, tested with 1.17.3; providers `hashicor
 | PVC storage | `aws_ebs_volume` + `aws_volume_attachment` | separate encrypted 20 GB gp3 for MySQL/Prometheus/Loki data |
 | Registry | `aws_ecr_repository` + lifecycle policy | IMMUTABLE tags (SHA + semver, no overwrite), scan on push |
 | Backups | `terraform_data.backups_bucket` (bucket created by AWS CLI, see below) + `aws_s3_bucket_versioning`, `_server_side_encryption_configuration` (AES256), `_public_access_block`, `_ownership_controls`, `_lifecycle_configuration`, `aws_s3_bucket_policy` (TLS only) | expiration **30 days** (current + noncurrent, entire bucket) |
-| Secrets | `aws_secretsmanager_secret` + version, `random_password` | 6 secrets `dv-aibol-amantai-8254/*`, 16+ chars, no symbol; `ignore_changes` so rotation happens outside Terraform; `recovery_window_in_days = 0` for destroy/re-apply |
+| Secrets | `aws_secretsmanager_secret` + version, `random_password` | 7 secrets `dv-aibol-amantai-8254/*` (6 at first apply, `mysql-backup-password` added 2026-12-14 19:18 UTC: plan 3 add / 0 change / 0 destroy, then plan "No changes"), 16+ chars, no symbol; `ignore_changes` so rotation happens outside Terraform; `recovery_window_in_days = 0` for destroy/re-apply |
 
 **Lab guardrails in code:** region validated to `us-east-1`; instance type validated to nano…large; total EBS validated ≤ 100 GB; no `aws_iam_*`; no NAT, ALB or Elastic IP.
 
