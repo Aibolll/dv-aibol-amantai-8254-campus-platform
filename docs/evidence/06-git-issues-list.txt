@@ -1,0 +1,23 @@
+gh issue list --state all --limit 100 --json number,title,state,closedAt
+2026-12-13 21:36:31 UTC
+
+#1  CLOSED  closed 2026-12-13T11:56  feat: apply Career fair booths theme (variant dv-aibol-amantai-8254)
+#3  CLOSED  closed 2026-12-13T12:19  ci: security gates (gitleaks, Trivy, pip-audit, IaC scan, password policy)
+#5  CLOSED  closed 2026-12-13T12:33  feat: allow passphrases without digits for booth admin passwords
+#8  CLOSED  closed 2026-12-13T12:52  feat: terraform for VPC, SG, k3s EC2, ECR, S3 backups, secret placeholders
+#11  CLOSED  closed 2026-12-13T13:49  fix(terraform): AMI owner typo and S3 bucket blocked by Learner Lab SCP
+#13  CLOSED  closed 2026-12-13T14:59  docs: network and node evidence (20-23, 27)
+#15  CLOSED  closed 2026-12-13T15:37  feat: app image in ECR (multi-stage, non-root, SHA + semver tags)
+#17  CLOSED  closed 2026-12-13T15:49  feat(k8s): app manifests (Deployment, Service, Ingress, HPA 60%)
+#19  CLOSED  closed 2026-12-13T16:22  feat(db): MySQL StatefulSet, password policy and least-privilege roles
+#21  CLOSED  closed 2026-12-13T16:42  docs(db): MySQL deploy evidence (33-37, 41-42, 22)
+#22  CLOSED  closed 2026-12-13T16:33  fix(db): MySQL init Job cannot read mounted Secret (no fsGroup)
+#25  CLOSED  closed 2026-12-13T16:53  fix(network): remove intra-VPC SG rule, tag main route table
+#27  CLOSED  closed 2026-12-13T18:14  feat(k8s): deploy the app, ECR pull secret refresh, HPA, rolling update and rollback
+#30  CLOSED  closed 2026-12-13T19:14  feat(db): MySQL backup CronJob to S3, restore test, ops scripts
+#32  CLOSED  closed 2026-12-13T19:21  feat(terraform): Secrets Manager entry for the MySQL backup account
+#35  CLOSED  closed 2026-12-13T20:15  feat(secrets): rotate the MySQL backup password end to end
+#37  CLOSED  closed 2026-12-13T20:52  feat(monitoring): Prometheus, exporters and alert rules
+#39  CLOSED  closed 2026-12-13T21:17  ci: CD on main and release with production approval
+
+total issues: 18, open: 0

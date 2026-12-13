@@ -6,7 +6,7 @@ Each entry links the merged pull request.
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-13
+## [0.2.0] - 2026-12-14
 ### Added
 - CD on main: after a green `ci` run, the verified commit is built, scanned with Trivy (HIGH/CRITICAL
   gate), and published as an artifact with an SBOM, checksums and a signed build-provenance

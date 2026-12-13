@@ -1,0 +1,39 @@
+git tag -l -n1; git rev-parse <tag>^{commit}; gh release list; gh release view v0.1.0 / v0.2.0; gh run view 49166325396
+2026-12-13 21:36:31 UTC
+
+=== git tags
+v0.1.0 -> 2f36f05  feat(docker): slim non-root image, pushed to ECR with SHA and semver tags (#16)
+v0.2.0 -> c3e7fd2  ci: CD on main and release with production approval (#40)
+v0.2.0 is annotated: tag  message: v0.2.0: k3s app, MySQL, backups, rotation, monitoring, CD/release pipeline (first pipeline release)
+
+=== gh release list
+v0.2.0	Latest	v0.2.0	2026-12-13T21:31:06Z
+v0.1.0		v0.1.0	2026-12-13T21:28:15Z
+
+=== v0.1.0 (historical, no pipeline, no assets)
+tag v0.1.0 published 2026-12-13T21:28:15Z assets=0
+
+=== v0.2.0 assets (built by release.yml)
+  dv-aibol-amantai-8254-app-0.2.0.sbom.cdx.json  254727 bytes
+  dv-aibol-amantai-8254-app-0.2.0.tar.gz  98151206 bytes
+  image-metadata.txt  306 bytes
+  SHA256SUMS  385 bytes
+  trivy-report.txt  20434 bytes
+
+=== release run 49166325396 (tag v0.2.0)
+https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/actions/runs/49166325396 conclusion=success
+  verify: success 21:29:22-21:29:33 UTC
+  build / build: success 21:29:35-21:30:40 UTC
+  attest: success 21:30:42-21:30:54 UTC
+  release: success 21:30:56-21:31:07 UTC
+  deploy-production: success 21:33:01-21:33:06 UTC
+  deploy-production waited for the required reviewer (Environment production, reviewer Aibolll) and was approved by the student in the browser (screenshots 52, 52b).
+
+=== deploy plan (job summary of deploy-production)
+tag v0.2.0, commit c3e7fd25a843e5afcbe52b072481cdade64d09d3
+image ID sha256:7920e62481242a57c00181128def99e23c2e59699e0725eccc948023561fd223
+next: ops/deploy.sh 0.2.0 (student, lab credentials; planned for the morning with k6); rollback: ops/deploy.sh --rollback
+
+=== cd run on main 49165133265 (commit c3e7fd2): gate, build, attest success; artifact dv-aibol-amantai-8254-app-sha-c3e7fd25a843 (screenshot 51)
+
+Not created yet: v1.0.0 and tag final (final commit, before the defence).

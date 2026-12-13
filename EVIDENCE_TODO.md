@@ -17,9 +17,9 @@ Rules:
 | 03 | `03-docker-compose-booths-api.txt` | theme: POST/GET `/api/booths`, `/info` app = Career Fair Booths | 0, 5 | done |
 | 04 | `04-git-branch-protection.txt` | `gh api .../branches/main/protection`: PR required, 1 check, no force-push | 3 | done |
 | 05 | `05-git-branch-protection.png` | GitHub Settings → Branches → rule for `main` | 3 | done |
-| 06 | `06-git-issues-list.txt` | `gh issue list --state all`: issues per block | 3 | todo |
-| 07 | `07-git-merged-prs.txt` | `gh pr list --state merged`: ≥ 8 merged PRs | 3 | todo |
-| 08 | `08-git-tags-releases.txt` | `git tag -l`, `gh release list`: v0.1.0, v0.2.0, v1.0.0, final | 3 | todo |
+| 06 | `06-git-issues-list.txt` | `gh issue list --state all`: issues per block | 3 | done |
+| 07 | `07-git-merged-prs.txt` | `gh pr list --state merged`: ≥ 8 merged PRs (22) | 3 | done |
+| 08 | `08-git-tags-releases.txt` | `git tag -l`, `gh release list`: v0.1.0, v0.2.0 done; v1.0.0, final left | 3 | partly done |
 | 09 | `09-ci-gitleaks-full-history.txt` | `gitleaks detect` over full history: no leaks | 8, 9 | done |
 | 10 | `10-ci-pr-checks-green.png` | PR #9 (terraform) merged, 6 checks passed | 9, 12 | done |
 | 11 | `11-ci-pr-blocked-by-gate.png` | PR #6 run 49108903016: `password-policy` red, log `FAIL weak ACCEPTED (len 19)`, other 5 checks green | 9 | done |
@@ -64,8 +64,9 @@ Rules:
 | 48 | `48-logging-request-id-query.txt` | LogQL query following one request_id + result | 11 | todo |
 | 49 | `49-logging-request-id-grafana.png` | same query in Grafana Explore | 11 | screenshot needed from student |
 | 50 | `50-logging-loki-retention.txt` | Loki retention config (7 days) | 11 | todo |
-| 51 | `51-ci-main-cd-run.png` | merge to main → `cd` run: build → Trivy → SBOM → attest → artifact (no ECR/deploy from GitHub, ADR 0007) | 12 | screenshot needed from student |
-| 52 | `52-ci-release-approval.png` | tag v0.2.0 → `release` run, job `deploy-production` waiting for review (Environment `production`) / approved | 12 | screenshot needed from student |
+| 51 | `51-ci-main-cd-run.png` | merge to main → `cd` run: build → Trivy → SBOM → attest → artifact (no ECR/deploy from GitHub, ADR 0007) | 12 | done |
+| 52 | `52-ci-release-approval.png` | tag v0.2.0 → `release` run, job `deploy-production` waiting for review (Environment `production`) / approved | 12 | done |
+| 52b | `52b-ci-release-deploy-plan.png` | `deploy-production` approved, job summary with the deploy plan | 12 | done |
 | 53 | `53-ops-scripts-run.txt` | `ops/healthcheck.sh` (OK/FAIL per check), `ops/backup.sh`, `ops/restore.sh` usage + refusal exit codes | 2 | done |
 | 54 | `54-iac-destroy-reapply.txt` | `terraform destroy` then `apply` again (reproducibility) | 13 | todo |
 | 55 | `55-docs-cost-estimate.png` | AWS Pricing Calculator: EC2 $34.37 + Secrets Manager $2.40 = $36.77/month if running 24/7 | 15 | done |
@@ -95,7 +96,7 @@ Rules:
 
 ## Screenshots the student must take (Claude cannot)
 
-Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 77, 78.
+Already taken: 00, 05, 10, 11, 12, 51, 52, 52b, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 77, 78.
 
 | # | File | When | Where / how |
 |---|---|---|---|
@@ -103,8 +104,6 @@ Already taken: 00, 05, 10, 11, 12, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 7
 | 45 | `45-monitoring-grafana-dashboard.png` | after the Grafana module (morning) | Grafana → dashboard Career Fair Booths - dv-aibol-amantai-8254 |
 | 47 | `47-monitoring-alert-firing.png` | within 10 min after a restart (PodRestarting has a 10-min window) | Prometheus http://localhost:9090/alerts → PodRestarting FIRING (re-trigger with the same python SIGTERM command if the window passed) |
 | 49 | `49-logging-request-id-grafana.png` | logging module | Grafana → Explore → Loki, request_id query |
-| 51 | `51-ci-main-cd-run.png` | after the CD PR is merged | Actions → workflow `cd` → the run on main: jobs gate, build / build, attest all green, artifact listed at the bottom |
-| 52 | `52-ci-release-approval.png` | after tag v0.2.0 | Actions → workflow `release` → run v0.2.0: `deploy-production` "Waiting for review" (before Approve) or the approved run with the deploy plan summary |
 
 Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel visible. Save into `docs/evidence/` with exactly this name.
 
