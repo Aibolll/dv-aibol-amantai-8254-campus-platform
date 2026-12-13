@@ -358,7 +358,11 @@ Limitations:
 - no Alertmanager (alerts are visible in Prometheus and Grafana); accepted 6 HIGH CVEs in `grafana/grafana:13.3.3` (ADR 0006);
 - no dedicated `exporter` MySQL account (it would need a new secret).
 
-_TODO: screenshots 44, 45, 47 (SSM port forwarding)._
+Screenshots taken through SSM port forwarding to the ClusterIP (no Ingress):
+- `44-monitoring-prometheus-targets.png`: all 6 targets UP;
+- `45-monitoring-grafana-dashboard.png`: the dashboard with live data. "5xx errors per second" shows No data because there were no 5xx.
+
+_TODO: screenshot 47 (`/alerts` with PodRestarting FIRING; needs a new SIGTERM in one app pod, the 10-min window of the first test has passed)._
 
 ## 11. Logging (Loki + Alloy)
 _TODO_
