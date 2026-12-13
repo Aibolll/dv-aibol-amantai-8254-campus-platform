@@ -19,3 +19,6 @@ ERROR 1142 (42000) at line 1: ALTER command denied to user 'app_rw'@'10.42.0.17'
 +-----------------------+
 | booths                |
 +-----------------------+
+
+## later note (2026-12-13 17:44 UTC)
+The test row "Evidence Corp" (id=1) written here by app_rw was deleted as admin: evidence 76-db-test-row-cleanup.txt.

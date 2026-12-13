@@ -1,0 +1,65 @@
+k3s kubectl -n dv-aibol-amantai-8254 get all,ingress,hpa,cm,pvc,secret -o wide ; deployment details ; exec id ; top pods   (ops/node_exec.sh, after ops/k8s_apply.sh k8s/app)
+2026-12-13 17:41:49 UTC
+
+NAME                                             READY   STATUS      RESTARTS   AGE   IP           NODE                               NOMINATED NODE   READINESS GATES
+pod/dv-aibol-amantai-8254-app-56bbbc58b8-hwpg9   1/1     Running     0          47s   10.42.0.18   dv-aibol-amantai-8254-k3s-server   <none>           <none>
+pod/dv-aibol-amantai-8254-app-56bbbc58b8-mbdqc   1/1     Running     0          47s   10.42.0.19   dv-aibol-amantai-8254-k3s-server   <none>           <none>
+pod/dv-aibol-amantai-8254-mysql-0                1/1     Running     0          76m   10.42.0.11   dv-aibol-amantai-8254-k3s-server   <none>           <none>
+pod/dv-aibol-amantai-8254-mysql-init-drnck       0/1     Completed   0          70m   10.42.0.16   dv-aibol-amantai-8254-k3s-server   <none>           <none>
+
+NAME                                           TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE   SELECTOR
+service/dv-aibol-amantai-8254-app              ClusterIP   10.43.63.3     <none>        80/TCP     47s   app.kubernetes.io/name=dv-aibol-amantai-8254-app
+service/dv-aibol-amantai-8254-mysql            ClusterIP   10.43.120.78   <none>        3306/TCP   76m   app.kubernetes.io/name=dv-aibol-amantai-8254-mysql
+service/dv-aibol-amantai-8254-mysql-headless   ClusterIP   None           <none>        3306/TCP   76m   app.kubernetes.io/name=dv-aibol-amantai-8254-mysql
+
+NAME                                        READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                                                                         SELECTOR
+deployment.apps/dv-aibol-amantai-8254-app   2/2     2            2           47s   app          633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.0   app.kubernetes.io/name=dv-aibol-amantai-8254-app
+
+NAME                                                   DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES                                                                         SELECTOR
+replicaset.apps/dv-aibol-amantai-8254-app-56bbbc58b8   2         2         2       47s   app          633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.0   app.kubernetes.io/name=dv-aibol-amantai-8254-app,pod-template-hash=56bbbc58b8
+
+NAME                                           READY   AGE   CONTAINERS   IMAGES
+statefulset.apps/dv-aibol-amantai-8254-mysql   1/1     76m   mysql        mysql:8.4.6
+
+NAME                                                            REFERENCE                              TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/dv-aibol-amantai-8254-app   Deployment/dv-aibol-amantai-8254-app   cpu: 2%/60%   2         4         2          47s
+
+NAME                                         STATUS     COMPLETIONS   DURATION   AGE   CONTAINERS   IMAGES        SELECTOR
+job.batch/dv-aibol-amantai-8254-mysql-init   Complete   1/1           5s         70m   init         mysql:8.4.6   batch.kubernetes.io/controller-uid=82c233f1-9bac-42b2-a49e-7dc3b19904bb
+
+NAME                                                  CLASS     HOSTS   ADDRESS        PORTS   AGE
+ingress.networking.k8s.io/dv-aibol-amantai-8254-app   traefik   *       10.148.1.223   80      47s
+
+NAME                                           DATA   AGE
+configmap/dv-aibol-amantai-8254-app-config     8      47s
+configmap/dv-aibol-amantai-8254-mysql-config   1      76m
+configmap/dv-aibol-amantai-8254-mysql-sql      2      76m
+configmap/kube-root-ca.crt                     1      78m
+
+NAME                                                                                   STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+persistentvolumeclaim/dv-aibol-amantai-8254-mysql-data-dv-aibol-amantai-8254-mysql-0   Bound    pvc-aa2aa221-77b9-40c0-a56b-ce9d7a53ff9c   5Gi        RWO            local-path     <unset>                 76m   Filesystem
+
+-- Secrets: names/types only (values never shown)
+NAME                                TYPE                             DATA   AGE
+dv-aibol-amantai-8254-app-secrets   Opaque                           2      77m
+dv-aibol-amantai-8254-ecr           kubernetes.io/dockerconfigjson   1      2m35s
+dv-aibol-amantai-8254-mysql         Opaque                           4      77m
+
+-- app pods: image, requests/limits, probes, securityContext
+replicas=2 strategy=map[maxSurge:1 maxUnavailable:0]
+image=633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.0
+requests=map[cpu:100m memory:128Mi] limits=map[cpu:500m memory:256Mi]
+liveness=/healthz readiness=/readyz startup=/healthz
+container securityContext=map[allowPrivilegeEscalation:false capabilities:map[drop:[ALL]] readOnlyRootFilesystem:true runAsNonRoot:true]
+pod securityContext=map[fsGroup:10001 runAsGroup:10001 runAsNonRoot:true runAsUser:10001 seccompProfile:map[type:RuntimeDefault]]
+imagePullSecrets=[map[name:dv-aibol-amantai-8254-ecr]]
+
+-- uid inside a running app pod
+uid=10001(app) gid=10001(app) groups=10001(app)
+
+NAME                                         CPU(cores)   MEMORY(bytes)   
+dv-aibol-amantai-8254-app-56bbbc58b8-hwpg9   3m           84Mi            
+dv-aibol-amantai-8254-app-56bbbc58b8-mbdqc   3m           82Mi            
+dv-aibol-amantai-8254-mysql-0                16m          215Mi           
+
+[ssm status: Success, remote exit code: 0]

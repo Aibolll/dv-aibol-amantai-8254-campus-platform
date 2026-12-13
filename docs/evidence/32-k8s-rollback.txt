@@ -1,0 +1,81 @@
+ops/load.sh rollout (k6, 20 iterations/s for 3 min, threshold http_req_failed rate==0) ; on the node: kubectl rollout undo deploy/dv-aibol-amantai-8254-app ; rollout history ; curl /info before/after
+2026-12-13 18:10:33 UTC
+k6 started 18:07:07 UTC, rollback started 18:07:55 UTC, finished 18:08:08 UTC (13 s).
+Rollback = ONE command: kubectl -n dv-aibol-amantai-8254 rollout undo deploy/dv-aibol-amantai-8254-app (or: ops/k8s_apply.sh k8s/app, git holds 0.1.0).
+
+## 1. rollback on the node
+=== 18:07:29 UTC fix the change-cause of the old ReplicaSet (revision 1 = 0.1.0); metadata only, pods untouched
+replicaset.apps/dv-aibol-amantai-8254-app-56bbbc58b8 annotated
+deployment.apps/dv-aibol-amantai-8254-app 
+REVISION  CHANGE-CAUSE
+1         image 0.1.0 (initial deploy from git)
+2         image 0.1.1 (rolling update demo, evidence 31)
+
+=== 18:07:55 UTC before rollback: 633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.1
+$ kubectl rollout undo deploy/dv-aibol-amantai-8254-app   (back to the previous revision)
+deployment.apps/dv-aibol-amantai-8254-app rolled back
+Waiting for deployment "dv-aibol-amantai-8254-app" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "dv-aibol-amantai-8254-app" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "dv-aibol-amantai-8254-app" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "dv-aibol-amantai-8254-app" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "dv-aibol-amantai-8254-app" rollout to finish: 1 old replicas are pending termination...
+deployment "dv-aibol-amantai-8254-app" successfully rolled out
+=== 18:08:08 UTC after rollback: 633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.0
+deployment.apps/dv-aibol-amantai-8254-app 
+REVISION  CHANGE-CAUSE
+2         image 0.1.1 (rolling update demo, evidence 31)
+3         image 0.1.0 (initial deploy from git)
+
+NAME                                   DESIRED   CURRENT   READY   AGE     CONTAINERS   IMAGES                                                                         SELECTOR
+dv-aibol-amantai-8254-app-56bbbc58b8   2         2         2       27m     app          633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.0   app.kubernetes.io/name=dv-aibol-amantai-8254-app,pod-template-hash=56bbbc58b8
+dv-aibol-amantai-8254-app-848969d7dc   0         0         0       4m30s   app          633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.1.1   app.kubernetes.io/name=dv-aibol-amantai-8254-app,pod-template-hash=848969d7dc
+NAME                                         READY   STATUS        RESTARTS   AGE
+dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv   1/1     Running       0          7s
+dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp   1/1     Running       0          14s
+dv-aibol-amantai-8254-app-848969d7dc-4csv2   1/1     Terminating   0          4m30s
+
+--- stderr:
+Warning: resource deployments/dv-aibol-amantai-8254-app was previously managed with 'kubectl apply'. Rolling back will not update the kubectl.kubernetes.io/last-applied-configuration annotation, which may cause unexpected behavior on future 'kubectl apply' operations. Consider using 'kubectl apply' with your previous configuration file instead.
+[ssm status: Success, remote exit code: 0]
+
+## 2. /info from the laptop after the rollback
+version 0.1.0 git_sha 123c5cb7ada9 pod dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp
+version 0.1.0 git_sha 123c5cb7ada9 pod dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv
+version 0.1.0 git_sha 123c5cb7ada9 pod dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp
+version 0.1.0 git_sha 123c5cb7ada9 pod dv-aibol-amantai-8254-app-56bbbc58b8-bb4wv
+
+## 3. k6 summary during the rollback: 0 failed requests; answers switched from 0.1.1 back to 0.1.0
+k6 grafana/k6:1.8.3 -> http://34.229.227.252 (rollout)
+  █ THRESHOLDS 
+    answered_by_version{version:0.1.0}
+    ✓ 'count>=0' count=2457
+    answered_by_version{version:0.1.1}
+    ✓ 'count>=0' count=1143
+    checks
+    ✓ 'rate==1' rate=100.00%
+    http_req_failed
+    ✓ 'rate==0' rate=0.00%
+  █ TOTAL RESULTS 
+    checks_total.......: 7200    40.168782/s
+    checks_succeeded...: 100.00% 7200 out of 7200
+    checks_failed......: 0.00%   0 out of 7200
+    ✓ info 200
+    ✓ booths 200
+    CUSTOM
+    answered_by_version............: 3600   20.084391/s
+      { version:0.1.0 }............: 2457   13.707597/s
+      { version:0.1.1 }............: 1143   6.376794/s
+    HTTP
+    http_req_duration..............: avg=216.54ms min=127.96µs med=199.25ms max=1.36s p(90)=289.25ms p(95)=297.53ms
+      { expected_response:true }...: avg=216.54ms min=127.96µs med=199.25ms max=1.36s p(90)=289.25ms p(95)=297.53ms
+    http_req_failed................: 0.00%  0 out of 7200
+    http_reqs......................: 7200   40.168782/s
+    EXECUTION
+    iteration_duration.............: avg=437.74ms min=359.16ms med=399.73ms max=1.91s p(90)=582.83ms p(95)=600.08ms
+    iterations.....................: 3600   20.084391/s
+    vus............................: 12     min=7         max=14
+    vus_max........................: 20     min=20        max=20
+    NETWORK
+    data_received..................: 2.7 MB 15 kB/s
+    data_sent......................: 583 kB 3.3 kB/s
+k6 exit=0
