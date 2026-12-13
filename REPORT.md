@@ -84,7 +84,17 @@ Note: the project has one developer, so the required number of approving reviews
 
 **Secret hygiene.** `.gitignore` covers `.env`, `*.tfstate*`, `*.tfvars`, `.terraform/`, `*.pem`, `*.key`, kubeconfig/`k3s.yaml`, `.aws/`, `credentials` from the start. Before each push `gitleaks detect` is run over the full history (locally via the `zricethezav/gitleaks` image): **no leaks found** (evidence `09-ci-gitleaks-full-history.txt`); from PR #3 on, the same scan runs in CI as a required check.
 
-_TODO: ≥ 8 merged PRs (`07-git-merged-prs.txt`), tags v0.1.0 / v0.2.0 / v1.0.0 + Releases + `CHANGELOG.md` (`08-git-tags-releases.txt`), tag `final`._
+**Evidence:**
+- `06-git-issues-list.txt`: 18 issues, all closed through PRs.
+- `07-git-merged-prs.txt`: **22 merged PRs**, all squash-merged by Aibolll after 6 required checks.
+- `08-git-tags-releases.txt`: tags and releases, `CHANGELOG.md` (Keep a Changelog).
+
+| Tag | Commit | Release |
+|---|---|---|
+| `v0.1.0` | `2f36f05` (PR #16) | historical, created with `gh release create`: no pipeline existed at that commit, no assets; image `0.1.0` was built from `123c5cb` with identical app code |
+| `v0.2.0` (annotated) | `c3e7fd2` (PR #40) | first release through `release.yml`: verify → build (Trivy gate) → attest → GitHub Release (image tar.gz, SBOM, Trivy report, `image-metadata.txt`, `SHA256SUMS`) → `deploy-production` approved by the student (screenshots 52, 52b) |
+
+_TODO: `v1.0.0` and tag `final` on the submitted commit._
 
 ## 4. Cloud and network
 Defined in `terraform/network.tf` and `terraform/security_groups.tf`; design decision in `docs/adr/0001-single-node-k3s-on-ec2.md`.
@@ -368,7 +378,16 @@ Releases and `CHANGELOG.md` (Keep a Changelog):
 - `v0.2.0` → the merge commit of the CD PR, the first release through the pipeline.
 - `v1.0.0` → the final commit.
 
-_TODO: evidence 07, 08, 51 (`51-ci-main-cd-run.png`), 52 (`52-ci-release-approval.png`) after the tags._
+Evidence:
+
+| Run | Result | Evidence |
+|---|---|---|
+| `cd` on main, run 49165133265 (`c3e7fd2`) | gate, build and attest green; artifact `dv-aibol-amantai-8254-app-sha-c3e7fd25a843` | `51-ci-main-cd-run.png` |
+| `release` v0.2.0, run 49166325396 | all 5 jobs success | `08-git-tags-releases.txt` |
+| `deploy-production` | waited for the required reviewer (screenshot taken), then approved in the browser by the student | `52-ci-release-approval.png` |
+| deploy plan (job summary) | tag, commit, image ID `sha256:7920e624…fd223`, deploy and rollback commands | `52b-ci-release-deploy-plan.png` |
+
+_TODO: run `ops/deploy.sh 0.2.0` with k6 (morning, separate approval)._
 
 ## 13. Infrastructure as Code (Terraform)
 Code in `terraform/` (Terraform ≥ 1.6, tested with 1.17.3; providers `hashicorp/aws` 6.75.0, `hashicorp/random` 3.9.1, pinned in the committed `.terraform.lock.hcl`). Variables and outputs are documented in `terraform/README.md`.

@@ -1,0 +1,27 @@
+gh pr list --state merged --limit 100 --json number,title,mergedAt,author,headRefName
+2026-12-13 21:36:31 UTC
+
+#2  merged 2026-12-13T11:56  Aibolll  feat/career-fair-booths-theme  feat: career fair booths theme
+#4  merged 2026-12-13T12:19  Aibolll  ci/security-gates  ci: security gates (gitleaks, trivy, pip-audit, iac scan, password policy)
+#6  merged 2026-12-13T12:33  Aibolll  feat/passphrase-no-digit  feat: accept passphrases without digits
+#7  merged 2026-12-13T12:36  Aibolll  docs/evidence-11-12  docs: evidence 11, 12, 61 screenshots
+#9  merged 2026-12-13T12:52  Aibolll  feat/terraform-infra  feat(terraform): VPC, SG, k3s EC2, ECR, S3 backups, secrets
+#10  merged 2026-12-13T12:56  Aibolll  docs/report-evidence-update  docs: report progress and screenshot plan
+#12  merged 2026-12-13T13:49  Aibolll  fix/terraform-s3-lab-scp  fix(terraform): AMI owner and S3 bucket via AWS CLI (lab SCP)
+#14  merged 2026-12-13T14:59  Aibolll  docs/network-node-evidence  docs: network and node evidence 20-23, k3s node check 27
+#16  merged 2026-12-13T15:37  Aibolll  feat/image-ecr  feat(docker): slim non-root image, pushed to ECR with SHA and semver tags
+#18  merged 2026-12-13T15:49  Aibolll  feat/k8s-app  feat(k8s): app manifests (Deployment, Service, Ingress, HPA 60%)
+#20  merged 2026-12-13T16:22  Aibolll  feat/mysql  feat(db): MySQL StatefulSet, password policy and least-privilege roles
+#23  merged 2026-12-13T16:33  Aibolll  fix/mysql-init-fsgroup  fix(db): fsGroup for the MySQL init Job to read the Secret
+#24  merged 2026-12-13T16:42  Aibolll  docs/mysql-evidence  docs(db): MySQL deploy evidence 33-37, secrets 41-42, re-captured 22
+#26  merged 2026-12-13T16:53  Aibolll  fix/network-hardening  fix(network): remove intra-VPC SG rule, tag the VPC main route table
+#28  merged 2026-12-13T17:39  Aibolll  feat/k8s-app-deploy  feat(k8s): ECR pull-secret refresh timer, k6 load scenarios, ADR 0003
+#29  merged 2026-12-13T18:14  Aibolll  docs/k8s-app-evidence  docs(k8s): app deploy evidence 28-32, ECR refresh 75, cleanup 76
+#31  merged 2026-12-13T19:14  Aibolll  feat/mysql-backup  feat(db): MySQL backup CronJob to S3, restore test, ops scripts
+#33  merged 2026-12-13T19:21  Aibolll  feat/tf-backup-secret  feat(terraform): Secrets Manager entry for the MySQL backup account
+#34  merged 2026-12-13T19:53  Aibolll  docs/mysql-backup-evidence  docs(db): backup and restore evidence 38, 40, 53, screenshot 78
+#36  merged 2026-12-13T20:15  Aibolll  feat/rotate-backup-password  feat(secrets): rotate the MySQL backup password end to end
+#38  merged 2026-12-13T20:52  Aibolll  feat/monitoring  feat(monitoring): Prometheus, exporters and alert rules
+#40  merged 2026-12-13T21:17  Aibolll  ci/cd-release  ci: CD on main and release with production approval
+
+merged PRs: 22 (requirement: >= 8). All squash-merged after 6 required checks (branch protection, evidence 05).
