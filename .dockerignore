@@ -1,16 +1,51 @@
+# Build context for the dv-aibol-amantai-8254 app image.
+# The Dockerfile copies only requirements.txt and app/, but nothing secret or bulky
+# may even reach the build context (docker daemon / CI cache).
+
+# VCS and CI
 .git
+.gitignore
+.gitattributes
 .github
+
+# secrets and credentials (must never be sent to the daemon)
+.env
+*.env
+*.pem
+*.key
+kubeconfig
+*.kubeconfig
+k3s.yaml
+.kube
+.aws
+credentials
+
+# infrastructure: Terraform code, state (contains generated passwords) and plans
+terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+tfplan
+*.tfplan
+.terraform/
+
+# docs, evidence, ops scripts, manifests: not needed at runtime
+docs/
+*.md
+ops/
+k8s/
+sql/
+deploy/
+Makefile
+compose.yaml
+.trivyignore.yaml
+
+# local Python artefacts
 .venv
 venv
 __pycache__
 *.pyc
 .pytest_cache
 .ruff_cache
-.env
-*.env
 data
 tests
-deploy
-*.md
-Makefile
-compose.yaml
