@@ -1,0 +1,12 @@
+[Unit]
+Description=dv-aibol-amantai-8254: refresh the ECR image pull Secret in k3s
+After=k3s.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dv-aibol-amantai-8254-ecr-refresh
+# k3s may still be starting after boot: retry a few times
+Restart=on-failure
+RestartSec=30s
+StartLimitBurst=5
