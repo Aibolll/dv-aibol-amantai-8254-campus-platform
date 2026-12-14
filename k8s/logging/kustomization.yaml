@@ -1,0 +1,21 @@
+# Logging of dv-aibol-amantai-8254 (ADR 0009). Applied with: ops/k8s_apply.sh k8s/logging
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: dv-aibol-amantai-8254
+    includeSelectors: false
+resources:
+  - namespace.yaml
+  - loki.yaml
+  - alloy.yaml
+  - networkpolicy.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: dv-aibol-amantai-8254-loki-config
+    namespace: dv-aibol-amantai-8254-logging
+    files: [loki.yaml=loki-config.yaml]
+  - name: dv-aibol-amantai-8254-alloy-config
+    namespace: dv-aibol-amantai-8254-logging
+    files: [config.alloy]

@@ -1,0 +1,12 @@
+# Logging namespace of dv-aibol-amantai-8254 (ADR 0009). Pod Security "restricted" for every pod:
+# Alloy reads pod logs through the Kubernetes API (loki.source.kubernetes), so it needs no hostPath and
+# no PSA exception (unlike node-exporter, ADR 0006).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dv-aibol-amantai-8254-logging
+  labels:
+    app.kubernetes.io/part-of: dv-aibol-amantai-8254
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
