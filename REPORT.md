@@ -405,7 +405,9 @@ Screenshots taken through SSM port forwarding to the ClusterIP (no Ingress):
 - `44-monitoring-prometheus-targets.png`: all 6 targets UP;
 - `45-monitoring-grafana-dashboard.png`: the dashboard with live data. "5xx errors per second" shows No data because there were no 5xx.
 
-_TODO: screenshot 47 (`/alerts` with PodRestarting FIRING; needs a new SIGTERM in one app pod, the 10-min window of the first test has passed)._
+Second alert run on 2026-12-14 (app 0.2.0) for the screenshot: SIGTERM to one pod at 00:58:54 UTC → **PodRestarting FIRING at 00:59:03** (9 s), the other 3 rules inactive.
+- Screenshot `47-monitoring-alert-firing.png`, details in `82-monitoring-alert-refire.txt`.
+- k6: 19 failed of 3602 (0.52 %), the app itself counted no 5xx. The failures were connections refused while the dying process was still an endpoint behind Traefik. The same effect showed in the first run (29 of 7200); planned rollouts have 0 errors (evidence 81).
 
 ## 11. Logging (Loki + Alloy)
 Loki 3.7.11 and Grafana Alloy v1.22.1 run in namespace `dv-aibol-amantai-8254-logging` (PSA restricted, images pinned by digest). Manifests are in `k8s/logging/`; the reasoning is in ADR [0009](docs/adr/0009-logging-loki-alloy.md).

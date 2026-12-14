@@ -59,7 +59,7 @@ Rules:
 | 44 | `44-monitoring-prometheus-targets.txt` | all 6 targets up via the Prometheus API, sample queries, memory | 10 | done |
 | 45 | `45-monitoring-grafana-dashboard.png` | RED, pod restarts, node CPU/mem, DB health | 10 | done |
 | 46 | `46-monitoring-alert-rules.txt` | 4 rules (5xx > 5 %, p95 > 600 ms, PodRestarting, MySQLDown) + `/metrics` 403 from the internet | 10 | done |
-| 47 | `47-monitoring-alert-firing.png` | one alert in state Firing | 10 | screenshot needed from student |
+| 47 | `47-monitoring-alert-firing.png` | one alert in state Firing | 10 | done (2026-12-14, second run, evidence 82) |
 | 47 | `47-monitoring-alert-fired.txt` | SIGTERM to PID 1 in one app pod under k6 → PodRestarting firing; k6 0.40 % failed (explained) | 10 | done |
 | 48 | `48-logging-request-id-query.txt` | LogQL query following one request_id + result; Alloy streams per namespace, NetworkPolicy Alloy/Grafana -> Loki OK, app pod refused; no secrets in logs; memory | 11 | done |
 | 49 | `49-logging-request-id-grafana.png` | same query in Grafana Explore: 1 line, GET /api/booths 200 | 11 | done |
@@ -96,14 +96,14 @@ Rules:
 | 79 | `79-monitoring-grafana-provisioned.txt` | Grafana health, datasource Prometheus OK, dashboard provisioned (11 panels), anonymous 401, ClusterIP, memory | 10 | done |
 | 80 | `80-k8s-deploy-0.2.0.txt` | `ops/deploy.sh 0.2.0`: SHA256SUMS + image ID verified, push 0.2.0 + c3e7fd25a843 to ECR, revision 4, /info 0.2.0, healthcheck 11/11 | 6, 12 | done |
 | 81 | `81-k8s-deploy-0.2.0-k6.txt` | k6 during the 0.2.0 rollout: 0 failed of 9602, both versions answered | 6, 12 | done |
+| 82 | `82-monitoring-alert-refire.txt` | second PodRestarting test on 0.2.0: SIGTERM one pod, FIRING after 9 s, pod Ready in ~10 s, app 5xx none, k6 19/3602 failed (explained) | 10 | done |
 
 ## Screenshots the student must take (Claude cannot)
 
-Already taken: 00, 05, 10, 11, 12, 44, 45, 49, 51, 52, 52b, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 77, 78.
+Already taken: 00, 05, 10, 11, 12, 44, 45, 47, 49, 51, 52, 52b, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 77, 78.
 
 | # | File | When | Where / how |
 |---|---|---|---|
-| 47 | `47-monitoring-alert-firing.png` | within 10 min after a restart (PodRestarting has a 10-min window) | Prometheus http://localhost:9090/alerts → PodRestarting FIRING (re-trigger with the same python SIGTERM command if the window passed) |
 
 Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel visible. Save into `docs/evidence/` with exactly this name.
 
@@ -120,7 +120,7 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | 7 | 7 Database | done (33–40, 76, 78); MySQL server upgrade 8.4.6 → 8.4.13.1 optional | — |
 | 8 | 8 Secret management | done (41, 42, 43, ECR timer); ADR "how secrets reach pods" left | docs module |
 | 9 | 9 Security CI gates | re-capture 15 with `terraform/` + `k8s/` scanned | k8s manifests |
-| 10 | 10 Monitoring | done (44, 45, 46, 47 txt, 79); screenshot 47 left (re-trigger PodRestarting) | student + approval |
+| 10 | 10 Monitoring | done (44, 45, 46, 47, 79, 82) | — |
 | 11 | 11 Logging | done (48, 49, 50) | — |
 | 12 | 12 CI/CD | done (06–08, 51, 52, 52b, 80, 81) | — |
 | 13 | 13 Terraform | evidence 54 (destroy → re-apply) | end of project |

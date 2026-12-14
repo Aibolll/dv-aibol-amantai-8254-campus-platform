@@ -1,0 +1,84 @@
+kubectl exec dv-aibol-amantai-8254-app-68b9886df-rtnfr -c app -- python -c 'import os, signal; os.kill(1, signal.SIGTERM)'  with k6 (DURATION=3m RATE=10 VERSIONS=0.2.0 ops/load.sh rollout) running; then ALERTS{alertstate="firing"}
+2026-12-14 00:58:10 UTC
+
+Second run of the alert test (the first one, 2026-12-13 20:41 UTC, is evidence 47-monitoring-alert-fired.txt), on app 0.2.0,
+for the screenshot 47-monitoring-alert-firing.png. Student opened SSM port forwarding to Prometheus (ClusterIP 10.43.142.15:9090)
+before the test. Rule: increase(kube_pod_container_status_restarts_total{namespace=~"dv-aibol-amantai-8254.*"}[10m]) > 0 (no 'for').
+
+=== 1. signal and restart counters (kubectl on the node via SSM; k6 started 00:58:10 UTC)
+00:58:54 UTC before: dv-aibol-amantai-8254-app-68b9886df-rtnfr ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-td86d ready=true restarts=0; 
+00:58:54 UTC kubectl exec dv-aibol-amantai-8254-app-68b9886df-rtnfr -c app -- python -c 'import os, signal; os.kill(1, signal.SIGTERM)'   (ONE of 2 replicas)
+00:59:05 UTC: dv-aibol-amantai-8254-app-68b9886df-rtnfr ready=true restarts=1; dv-aibol-amantai-8254-app-68b9886df-td86d ready=true restarts=0; 
+00:59:15 UTC: dv-aibol-amantai-8254-app-68b9886df-mhqhc ready=false restarts=0; dv-aibol-amantai-8254-app-68b9886df-ppx5j ready=false restarts=0; dv-aibol-amantai-8254-app-68b9886df-rtnfr ready=true restarts=1; dv-aibol-amantai-8254-app-68b9886df-td86d ready=true restarts=0; 
+00:59:26 UTC: dv-aibol-amantai-8254-app-68b9886df-mhqhc ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-ppx5j ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-rtnfr ready=true restarts=1; dv-aibol-amantai-8254-app-68b9886df-td86d ready=true restarts=0; 
+00:59:36 UTC: dv-aibol-amantai-8254-app-68b9886df-mhqhc ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-ppx5j ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-rtnfr ready=true restarts=1; dv-aibol-amantai-8254-app-68b9886df-td86d ready=true restarts=0; 
+00:59:46 UTC: dv-aibol-amantai-8254-app-68b9886df-mhqhc ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-ppx5j ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-rtnfr ready=true restarts=1; dv-aibol-amantai-8254-app-68b9886df-td86d ready=true restarts=0; 
+00:59:56 UTC: dv-aibol-amantai-8254-app-68b9886df-mhqhc ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-ppx5j ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-rtnfr ready=true restarts=1; dv-aibol-amantai-8254-app-68b9886df-td86d ready=true restarts=0; 
+01:00:06 UTC: dv-aibol-amantai-8254-app-68b9886df-mhqhc ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-ppx5j ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-rtnfr ready=true restarts=1; dv-aibol-amantai-8254-app-68b9886df-td86d ready=true restarts=0; 
+01:00:17 UTC: dv-aibol-amantai-8254-app-68b9886df-mhqhc ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-ppx5j ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-rtnfr ready=true restarts=1; dv-aibol-amantai-8254-app-68b9886df-td86d ready=true restarts=0; 
+01:00:27 UTC: dv-aibol-amantai-8254-app-68b9886df-mhqhc ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-ppx5j ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-rtnfr ready=true restarts=1; dv-aibol-amantai-8254-app-68b9886df-td86d ready=true restarts=0; 
+01:00:37 UTC: dv-aibol-amantai-8254-app-68b9886df-mhqhc ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-ppx5j ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-rtnfr ready=true restarts=1; dv-aibol-amantai-8254-app-68b9886df-td86d ready=true restarts=0; 
+01:00:47 UTC: dv-aibol-amantai-8254-app-68b9886df-mhqhc ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-ppx5j ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-rtnfr ready=true restarts=1; dv-aibol-amantai-8254-app-68b9886df-td86d ready=true restarts=0; 
+01:00:57 UTC: dv-aibol-amantai-8254-app-68b9886df-mhqhc ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-ppx5j ready=true restarts=0; dv-aibol-amantai-8254-app-68b9886df-rtnfr ready=true restarts=1; dv-aibol-amantai-8254-app-68b9886df-td86d ready=true restarts=0; 
+(mhqhc and ppx5j = HPA reaction to the load + restart CPU spike, removed again afterwards; rtnfr Ready again within ~10 s)
+
+=== 2. Prometheus (on the node, ClusterIP API)
+01:02:00 UTC  query: ALERTS{alertstate="firing"}
+firing alerts: 1
+   PodRestarting warning pod=dv-aibol-amantai-8254-app-68b9886df-rtnfr container=app
+   PodRestarting firing activeAt=2026-12-14T00:59:03.137558544Z value=1.0055247863247863e+00
+--- app 5xx responses counted by the app itself, last 10 min (by status)
+  app 5xx: none
+--- AppHigh5xxRate / AppHighP95Latency state
+   none pending/firing
+dv-aibol-amantai-8254-app-68b9886df-rtnfr   1/1   Running   1 (3m6s ago)   17m
+dv-aibol-amantai-8254-app-68b9886df-td86d   1/1   Running   0              17m
+dv-aibol-amantai-8254-app   Deployment/dv-aibol-amantai-8254-app   cpu: 3%/60%   2     4     2     7h20m
+3m2s   Warning   Unhealthy   pod/dv-aibol-amantai-8254-app-68b9886df-rtnfr   Startup probe failed: Get "http://10.42.0.62:8000/healthz": dial tcp 10.42.0.62:8000: connect: connection refused
+3m6s   Warning   Unhealthy   pod/dv-aibol-amantai-8254-app-68b9886df-rtnfr   Liveness probe failed: Get "http://10.42.0.62:8000/healthz": dial tcp 10.42.0.62:8000: connect: connection refused
+3m6s   Warning   Unhealthy   pod/dv-aibol-amantai-8254-app-68b9886df-rtnfr   Readiness probe failed: Get "http://10.42.0.62:8000/readyz": dial tcp 10.42.0.62:8000: connect: connection refused
+3m5s   Normal    Pulled      pod/dv-aibol-amantai-8254-app-68b9886df-rtnfr   Container image "633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.2.0" already present on machine a
+
+=== 3. k6 during the test (student PC -> http://54.166.148.83)
+k6 grafana/k6:1.8.3 -> http://54.166.148.83 (rollout)
+  █ THRESHOLDS 
+    answered_by_version{version:0.2.0}
+    ✓ 'count>=0' count=1797
+    checks
+    ✗ 'rate==1' rate=99.47%
+    http_req_failed
+    ✗ 'rate==0' rate=0.52%
+  █ TOTAL RESULTS 
+    checks_total.......: 3602   20.511725/s
+    checks_succeeded...: 99.47% 3583 out of 3602
+    checks_failed......: 0.52%  19 out of 3602
+    ✗ info 200
+      ↳  99% — ✓ 1797 / ✗ 4
+    ✗ booths 200
+      ↳  99% — ✓ 1786 / ✗ 15
+    CUSTOM
+    answered_by_version............: 1797   10.233085/s
+      { version:0.2.0 }............: 1797   10.233085/s
+    HTTP
+    http_req_duration..............: avg=209.01ms min=104.37µs med=209.17ms max=667.75ms p(90)=222.28ms p(95)=226.45ms
+      { expected_response:true }...: avg=209.02ms min=104.37µs med=209.21ms max=667.75ms p(90)=222.3ms  p(95)=226.54ms
+    http_req_failed................: 0.52%  19 out of 3602
+    http_reqs......................: 3602   20.511725/s
+    EXECUTION
+    iteration_duration.............: avg=425.37ms min=385.43ms med=419.44ms max=889.18ms p(90)=447.89ms p(95)=458.67ms
+    iterations.....................: 1801   10.255863/s
+    vus............................: 4      min=4          max=6 
+    vus_max........................: 20     min=20         max=20
+    NETWORK
+    data_received..................: 1.4 MB 7.8 kB/s
+    data_sent......................: 288 kB 1.6 kB/s
+time="2026-12-14T01:01:09Z" level=error msg="thresholds on metrics 'checks, http_req_failed' have been crossed"
+k6 exit 99
+
+=== Result
+- PodRestarting FIRING at 00:59:03 UTC, 9 s after the SIGTERM (00:58:54), for pod ...-rtnfr container app; the other 3 rules inactive
+  (screenshot 47-monitoring-alert-firing.png: FIRING (1), Active Since 18.7 s, value 1.0055).
+- The pod restarted in place (restarts=1) and was Ready again in about 10 s; MySQL and data not touched; no rollback needed.
+- k6: 19 failed of 3602 (0.52 %), k6 exit 99 because the threshold is rate==0 - expected and documented, as in the first run
+  (29 of 7200, 0.40 %). The app counted NO 5xx (section 2): the failures are connections refused by the dying process while
+  the pod was still an endpoint behind Traefik (probe events above). Zero-downtime for planned rollouts is shown in evidence 81.
