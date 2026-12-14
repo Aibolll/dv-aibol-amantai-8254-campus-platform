@@ -1,0 +1,86 @@
+# Grafana Alloy of dv-aibol-amantai-8254 (ADR 0009): DaemonSet, PSA restricted, read-only RBAC
+# (pods, pods/log). Image pinned by digest; accepted HIGH GHSA-vf52-ppm4-c35w in .trivyignore.yaml.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dv-aibol-amantai-8254-alloy
+  namespace: dv-aibol-amantai-8254-logging
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: dv-aibol-amantai-8254-alloy
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: dv-aibol-amantai-8254-alloy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: dv-aibol-amantai-8254-alloy
+subjects:
+  - kind: ServiceAccount
+    name: dv-aibol-amantai-8254-alloy
+    namespace: dv-aibol-amantai-8254-logging
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: dv-aibol-amantai-8254-alloy
+  namespace: dv-aibol-amantai-8254-logging
+  labels: {app.kubernetes.io/name: dv-aibol-amantai-8254-alloy}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: dv-aibol-amantai-8254-alloy}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: dv-aibol-amantai-8254-alloy}
+    spec:
+      serviceAccountName: dv-aibol-amantai-8254-alloy
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 473
+        runAsGroup: 473
+        fsGroup: 473
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.22.1@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9
+          args:
+            - run
+            - /etc/alloy/config.alloy
+            - --storage.path=/var/lib/alloy/data
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --disable-reporting
+          env:
+            - name: NODE_NAME
+              valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+          ports:
+            - {name: http, containerPort: 12345}
+          readinessProbe:
+            httpGet: {path: /-/ready, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /-/healthy, port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {cpu: 300m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/alloy, readOnly: true}
+            - {name: data, mountPath: /var/lib/alloy/data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: config, configMap: {name: dv-aibol-amantai-8254-alloy-config}}
+        - {name: data, emptyDir: {sizeLimit: 256Mi}}
+        - {name: tmp, emptyDir: {sizeLimit: 64Mi}}

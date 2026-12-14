@@ -70,3 +70,10 @@ vulnerabilities:
       not used on untrusted input by the exporter (it serves /metrics and reads MySQL status). The pod has
       no Ingress, runs as uid 65534, read-only root FS, all capabilities dropped. Re-check with Trivy when
       a new mysqld-exporter release appears. ADR 0006.
+  - id: GHSA-vf52-ppm4-c35w
+    statement: >-
+      grafana/alloy:v1.22.1 (newest, 2026-12-09): OpenTelemetry Collector configgrpc/confighttp zstd
+      decoder memory exhaustion before authentication. Our Alloy config has no OTLP/gRPC/HTTP receiver
+      (only loki.source.kubernetes -> loki.write); its own port 12345 serves only the UI/health. Pod is
+      non-root uid 473, read-only root FS, all capabilities dropped, memory limit 256Mi. Re-scan on the
+      next Alloy release. ADR 0009.

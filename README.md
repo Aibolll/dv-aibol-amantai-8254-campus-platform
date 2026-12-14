@@ -39,6 +39,10 @@ flowchart LR
           prom[Prometheus<br/>4 alert rules] --- graf[Grafana]
         end
         nex[node-exporter<br/>ns …-node-exporter]
+        subgraph lg[ns …-logging · PSA restricted · ClusterIP only]
+          alloy[Alloy DaemonSet<br/>pod logs via K8s API] --> loki[(Loki<br/>7-day retention · PVC)]
+        end
+        graf -.->|LogQL| loki
         traefik --> app --> db
         bk --> db
         mx --> db
@@ -158,7 +162,7 @@ Prerequisite: the lab keys are set as environment variables (`AWS_ACCESS_KEY_ID`
 2. `ops/node_exec.sh <<< 'k3s kubectl get nodes -o wide'`: the node is Ready.
 3. `ops/ecr_refresh.sh install`: a systemd timer refreshes the ECR pull secret every 6 h.
 4. `ops/k8s_apply.sh k8s/namespace.yaml`, then `ops/sync_secrets.sh`: Secrets Manager → Kubernetes Secrets (only lengths are printed).
-5. `ops/k8s_apply.sh` with `k8s/mysql`, then `k8s/app`, `k8s/backup`, `k8s/monitoring`.
+5. `ops/k8s_apply.sh` with `k8s/mysql`, then `k8s/app`, `k8s/backup`, `k8s/monitoring`. For `k8s/logging`, first apply `k8s/logging/namespace.yaml` with `kubectl apply` on the node (`k8s_apply.sh` only adds the app namespace), then `ops/k8s_apply.sh k8s/logging`.
 6. `ops/healthcheck.sh`: every check OK. The app answers at `http://<node public IP>/` (the IP changes after every lab restart).
 
 **Grafana and Prometheus** have no Ingress. Use SSM port forwarding (needs `session-manager-plugin`):
@@ -187,8 +191,14 @@ The dump holds booth data, no passwords. Record the demo video before the destro
 
 ## Documentation
 - Report: [REPORT.md](REPORT.md). Evidence: `docs/evidence/`, indexed in [EVIDENCE_TODO.md](EVIDENCE_TODO.md). Changes: [CHANGELOG.md](CHANGELOG.md). Rollback: [docs/rollback.md](docs/rollback.md).
-- ADRs: [0001 single-node k3s](docs/adr/0001-single-node-k3s-on-ec2.md), [0002 S3 via CLI (lab SCP)](docs/adr/0002-s3-bucket-via-cli-lab-scp.md), [0003 ECR pull secret timer](docs/adr/0003-ecr-pull-secret-node-timer.md), [0004 backups](docs/adr/0004-mysql-backup-strategy.md), [0005 secret rotation](docs/adr/0005-secret-rotation.md), [0006 monitoring](docs/adr/0006-monitoring-prometheus-in-cluster.md), [0007 CD without cloud keys](docs/adr/0007-cd-without-cloud-keys.md), [0008 secrets to pods](docs/adr/0008-secrets-to-pods-sync-script.md).
+- ADRs: [0001 single-node k3s](docs/adr/0001-single-node-k3s-on-ec2.md), [0002 S3 via CLI (lab SCP)](docs/adr/0002-s3-bucket-via-cli-lab-scp.md), [0003 ECR pull secret timer](docs/adr/0003-ecr-pull-secret-node-timer.md), [0004 backups](docs/adr/0004-mysql-backup-strategy.md), [0005 secret rotation](docs/adr/0005-secret-rotation.md), [0006 monitoring](docs/adr/0006-monitoring-prometheus-in-cluster.md), [0007 CD without cloud keys](docs/adr/0007-cd-without-cloud-keys.md), [0008 secrets to pods](docs/adr/0008-secrets-to-pods-sync-script.md), [0009 logging Loki + Alloy](docs/adr/0009-logging-loki-alloy.md).
 - Demo video: _link added after recording_.
+
+## Logs (Loki)
+Grafana → Explore → datasource **Loki**:
+- all app requests: `{namespace="dv-aibol-amantai-8254", app="dv-aibol-amantai-8254-app"} | json`
+- one request (`X-Request-ID` response header): `{namespace="dv-aibol-amantai-8254", app="dv-aibol-amantai-8254-app"} | request_id="<id>" | json`
+- errors only: `{namespace="dv-aibol-amantai-8254", level="ERROR"}`
 
 ## Release and rollback
 

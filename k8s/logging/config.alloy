@@ -1,0 +1,63 @@
+// Grafana Alloy pipeline of dv-aibol-amantai-8254 (ADR 0009).
+// Pod logs are read through the Kubernetes API (no hostPath). Each DaemonSet pod tails only the pods of
+// its own node, so a second node would not produce duplicate lines.
+discovery.kubernetes "pods" {
+  role = "pod"
+  selectors {
+    role  = "pod"
+    field = "spec.nodeName=" + sys.env("NODE_NAME")
+  }
+}
+
+discovery.relabel "pods" {
+  targets = discovery.kubernetes.pods.targets
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "namespace"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_name"]
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+    target_label  = "app"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_node_name"]
+    target_label  = "node"
+  }
+}
+
+loki.source.kubernetes "pods" {
+  targets    = discovery.relabel.pods.output
+  forward_to = [loki.process.pods.receiver]
+}
+
+// App lines are JSON: level becomes a label (few values); request_id goes to structured metadata
+// (one value per request - as a label it would explode the number of streams).
+loki.process "pods" {
+  stage.match {
+    selector = "{namespace=\"dv-aibol-amantai-8254\", container=\"app\"}"
+    stage.json {
+      expressions = {level = "level", request_id = "request_id"}
+    }
+    stage.labels {
+      values = {level = ""}
+    }
+    stage.structured_metadata {
+      values = {request_id = ""}
+    }
+  }
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://dv-aibol-amantai-8254-loki.dv-aibol-amantai-8254-logging.svc:3100/loki/api/v1/push"
+  }
+}
