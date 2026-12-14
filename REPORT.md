@@ -55,6 +55,10 @@ flowchart LR
           prom[Prometheus<br/>4 alert rules] --- graf[Grafana]
         end
         nex[node-exporter<br/>ns …-node-exporter]
+        subgraph lg[ns …-logging · PSA restricted · ClusterIP only]
+          alloy[Alloy DaemonSet<br/>pod logs via K8s API] --> loki[(Loki<br/>7-day retention · PVC)]
+        end
+        graf -.->|LogQL| loki
         traefik --> app --> db
         bk --> db
         mx --> db
@@ -381,6 +385,8 @@ No image (CVE) exceptions.
 
 Lesson: unit tests were changed together with the code, so they could not catch the weakening; the independent gate checks the running app against the fixed variant examples and caught it.
 
+Green required checks on merged PRs: screenshot `10-ci-pr-checks-green.png` (PR #9 merged after 6 checks) and `61-ci-pr4-actions-runs-green.png` (Actions run history of PR #4, security gates).
+
 ## 10. Monitoring
 Prometheus runs in the cluster (ADR `docs/adr/0006-monitoring-prometheus-in-cluster.md`, manifests `k8s/monitoring/`, deployed 2026-12-13 20:31 UTC).
 
@@ -525,6 +531,7 @@ _TODO: `54-iac-destroy-reapply.txt`._
 AWS Pricing Calculator (screenshot `55-docs-cost-estimate.png`), us-east-1, if everything ran 24/7: Amazon EC2 (t3.medium + EBS) **$34.37/month** + AWS Secrets Manager (6 secrets) **$2.40/month** = **$36.77/month** ($441.24 for 12 months). Real lab usage is far lower because the instance runs only during sessions (≈ $0.056/h up, ≈ $0.009/h stopped; see `COST_LOG.md`).
 
 **Actually spent** (from `COST_LOG.md`, hours up × hourly price): about **$1.4** by the end of 2026-12-13, against the lab budget of $50.
+Lab budget at project start: screenshot `00-cost-learner-lab-start.png` ($0.9 of $50 used).
 - One t3.medium plus EBS, no NAT, no load balancer, no Elastic IP.
 - Everything else (Prometheus, Grafana, backups) runs on the same node or in S3 at almost zero cost.
 
