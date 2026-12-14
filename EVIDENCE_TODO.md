@@ -17,9 +17,9 @@ Rules:
 | 03 | `03-docker-compose-booths-api.txt` | theme: POST/GET `/api/booths`, `/info` app = Career Fair Booths | 0, 5 | done |
 | 04 | `04-git-branch-protection.txt` | `gh api .../branches/main/protection`: PR required, 1 check, no force-push | 3 | done |
 | 05 | `05-git-branch-protection.png` | GitHub Settings → Branches → rule for `main` | 3 | done |
-| 06 | `06-git-issues-list.txt` | `gh issue list --state all`: issues per block | 3 | done |
-| 07 | `07-git-merged-prs.txt` | `gh pr list --state merged`: ≥ 8 merged PRs (22) | 3 | done |
-| 08 | `08-git-tags-releases.txt` | `git tag -l`, `gh release list`: v0.1.0, v0.2.0 done; v1.0.0, final left (re-capture with 06 and 07 in the final PR) | 3 | partly done |
+| 06 | `06-git-issues-list.txt` | issues list, 25 issues (re-captured 2026-12-14) | 3 | done |
+| 07 | `07-git-merged-prs.txt` | merged PRs: 31 before the final PR, all by Aibolll (re-captured 2026-12-14) | 3 | done |
+| 08 | `08-git-tags-releases.txt` | tags v0.1.0, v0.2.0, v1.0.0 with releases, run jobs and approvals (re-captured 2026-12-14); tag final after the final PR | 3 | done |
 | 09 | `09-ci-gitleaks-full-history.txt` | `gitleaks detect` over full history: no leaks | 8, 9 | done |
 | 10 | `10-ci-pr-checks-green.png` | PR #9 (terraform) merged, 6 checks passed | 9, 12 | done |
 | 11 | `11-ci-pr-blocked-by-gate.png` | PR #6 run 49108903016: `password-policy` red, log `FAIL weak ACCEPTED (len 19)`, other 5 checks green | 9 | done |
@@ -97,13 +97,13 @@ Rules:
 | 80 | `80-k8s-deploy-0.2.0.txt` | `ops/deploy.sh 0.2.0`: SHA256SUMS + image ID verified, push 0.2.0 + c3e7fd25a843 to ECR, revision 4, /info 0.2.0, healthcheck 11/11 | 6, 12 | done |
 | 81 | `81-k8s-deploy-0.2.0-k6.txt` | k6 during the 0.2.0 rollout: 0 failed of 9602, both versions answered | 6, 12 | done |
 | 82 | `82-monitoring-alert-refire.txt` | second PodRestarting test on 0.2.0: SIGTERM one pod, FIRING after 9 s, pod Ready in ~10 s, app 5xx none, k6 19/3602 failed (explained) | 10 | done |
-| 83 | `83-ci-release-v1.0.0-approval.png` | (optional) release run v1.0.0: deploy-production waiting for the required reviewer | 12 | screenshot optional (student) |
-| 84 | `84-k8s-deploy-1.0.0.txt` | `ops/deploy.sh 1.0.0`: assets verified, push 1.0.0 + sha12 to ECR, rollout, /info 1.0.0 | 6, 12 | todo |
-| 85 | `85-k8s-deploy-1.0.0-k6.txt` | k6 during the 1.0.0 rollout: failed requests, both versions answered | 6, 12 | todo |
+| 83 | `83-ci-release-v1.0.0-approval.png` | release run v1.0.0: 4 jobs green, deploy-production waiting for the required reviewer | 12 | done |
+| 84 | `84-k8s-deploy-1.0.0.txt` | `ops/deploy.sh 1.0.0`: assets verified, push 1.0.0 + 802b1a6ee674 to ECR, revision 5, /info 1.0.0, healthcheck 11/11 | 6, 12 | done |
+| 85 | `85-k8s-deploy-1.0.0-k6.txt` | k6 during the 1.0.0 rollout: 0 failed of 9602, both versions answered | 6, 12 | done |
 
 ## Screenshots the student must take (Claude cannot)
 
-Already taken: 00, 05, 10, 11, 12, 44, 45, 47, 49, 51, 52, 52b, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 77, 78.
+Already taken: 00, 05, 10, 11, 12, 44, 45, 47, 49, 83, 51, 52, 52b, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 77, 78.
 
 | # | File | When | Where / how |
 |---|---|---|---|

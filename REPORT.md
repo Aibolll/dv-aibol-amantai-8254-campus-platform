@@ -3,7 +3,7 @@
 **Course:** CSS4003 DevOps 2 · **Student:** Aibol Amantai · **Variant prefix:** `dv-aibol-amantai-8254`
 **Track:** AWS Academy Learner Lab (us-east-1, `LabRole` / `LabInstanceProfile`, temporary credentials)
 **Service:** Career Fair Booths · **Repository:** https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform
-**Demo video:** _TODO_ · **Submitted commit:** tag `final` (_TODO_)
+**Demo video:** [Google Drive](https://drive.google.com/file/d/1ybCjSssSDnTrpsauNlq6GWURibJnLhdO/view?usp=sharing) (no voice-over, 2:46, live commentary at the defence) · **Submitted commit:** tag `final` (on the merge commit of the final evidence PR)
 
 Evidence files are in `docs/evidence/` (flat folder, `NN-<section>-<description>`), indexed in `EVIDENCE_TODO.md`.
 
@@ -128,8 +128,8 @@ Note: the project has one developer, so the required number of approving reviews
 **Secret hygiene.** `.gitignore` covers `.env`, `*.tfstate*`, `*.tfvars`, `.terraform/`, `*.pem`, `*.key`, kubeconfig/`k3s.yaml`, `.aws/`, `credentials` from the start. Before each push `gitleaks detect` is run over the full history (locally via the `zricethezav/gitleaks` image): **no leaks found** (evidence `09-ci-gitleaks-full-history.txt`); from PR #3 on, the same scan runs in CI as a required check.
 
 **Evidence:**
-- `06-git-issues-list.txt`: 18 issues, all closed through PRs.
-- `07-git-merged-prs.txt`: **22 merged PRs**, all squash-merged by Aibolll after 6 required checks.
+- `06-git-issues-list.txt`: 25 issues (re-captured 2026-12-14), all closed through PRs except the one of the final PR.
+- `07-git-merged-prs.txt`: **31 merged PRs** before the final one, all squash-merged by Aibolll after 6 required checks.
 - `08-git-tags-releases.txt`: tags and releases, `CHANGELOG.md` (Keep a Changelog).
 
 | Tag | Commit | Release |
@@ -144,7 +144,12 @@ Order for the final release (2026-12-14):
 4. Evidence PR with the demo video link.
 5. Tag `final` on that last commit.
 
-_TODO: v1.0.0 release run and deploy (evidence 84, 85), re-captured 06/07/08, tag `final`._
+| Tag | Commit | Release |
+|---|---|---|
+| `v1.0.0` (annotated) | `802b1a6` (PR #55) | release run [49190726169](https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/actions/runs/49190726169): all 5 jobs success; `deploy-production` approved by **Aibolll** in the browser (screenshot `83-ci-release-v1.0.0-approval.png`); image `1.0.0`, image ID `sha256:d584b8c5…41cd9a9c8` |
+| `final` | merge commit of the final evidence PR | the submitted state; created after that PR is merged |
+
+Evidence re-captured on 2026-12-14 (read-only): `06-git-issues-list.txt` (25 issues), `07-git-merged-prs.txt` (31 merged PRs before the final one, all by Aibolll), `08-git-tags-releases.txt` (3 semver tags with releases, run jobs, approvals).
 
 ## 4. Cloud and network
 Defined in `terraform/network.tf` and `terraform/security_groups.tf`; design decision in `docs/adr/0001-single-node-k3s-on-ec2.md`.
@@ -463,8 +468,11 @@ Evidence:
 
 | `ops/deploy.sh 0.2.0` (2026-12-14 00:42–00:44 UTC) | release assets verified (SHA256SUMS, image ID `sha256:7920e624…fd223` = the image CI scanned); pushed `0.2.0` + `c3e7fd25a843` to ECR (immutable); one `kubectl patch` → revision 4; `/info` = 0.2.0 | `80-k8s-deploy-0.2.0.txt` |
 | k6 during the deploy (20 it/s, 4 min) | **0 failed of 9602 requests**; answers from 0.1.0 (3234) then 0.2.0 (1567); p95 225 ms from the laptop | `81-k8s-deploy-0.2.0-k6.txt` |
+| `release` v1.0.0, run 49190726169 | all 5 jobs success; `deploy-production` approved by Aibolll | `08-git-tags-releases.txt`, `83-ci-release-v1.0.0-approval.png` |
+| `ops/deploy.sh 1.0.0` (2026-12-14 01:27–01:30 UTC) | assets verified (image ID `sha256:d584b8c5…41cd9a9c8`); pushed `1.0.0` + `802b1a6ee674` to ECR; **revision 5**; `/info` = 1.0.0 | `84-k8s-deploy-1.0.0.txt` |
+| k6 during the deploy (20 it/s, 4 min) | **0 failed of 9602 requests**; answers from 0.2.0 (4523) then 1.0.0 (278) | `85-k8s-deploy-1.0.0-k6.txt` |
 
-The full path works end to end: tag `v0.2.0` → release pipeline (Trivy gate, SBOM, attestation) → approval in the `production` Environment → `ops/deploy.sh` checks the same bits → ECR → zero-error rolling update. Rollback: `ops/deploy.sh --rollback` (`docs/rollback.md`).
+The full path works end to end, twice (v0.2.0 and v1.0.0): tag → release pipeline (Trivy gate, SBOM, attestation) → approval in the `production` Environment → `ops/deploy.sh` checks the same bits → ECR → zero-error rolling update. Rollback: `ops/deploy.sh --rollback` (`docs/rollback.md`).
 
 ## 13. Infrastructure as Code (Terraform)
 Code in `terraform/` (Terraform ≥ 1.6, tested with 1.17.3; providers `hashicorp/aws` 6.75.0, `hashicorp/random` 3.9.1, pinned in the committed `.terraform.lock.hcl`). Variables and outputs are documented in `terraform/README.md`.

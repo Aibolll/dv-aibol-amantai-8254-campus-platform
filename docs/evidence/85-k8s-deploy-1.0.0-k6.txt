@@ -1,0 +1,47 @@
+DURATION=4m RATE=20 VERSIONS=0.2.0,1.0.0 ops/load.sh rollout   (k6 grafana/k6:1.8.3 in Docker on the student laptop -> http://54.166.148.83)
+2026-12-14 01:26:42 UTC
+
+k6 started 01:26:42 UTC; ops/deploy.sh 1.0.0 ran 01:27:15-01:30:41 UTC (download, verify and push took most of it; evidence 84);
+k6 ended about 01:30:46 UTC, so 1.0.0 answered only during the last seconds.
+Scenario ops/load/k6-rollout.js: 20 iterations/s, each = GET /info (counts the answering version) + GET /api/booths;
+thresholds http_req_failed rate==0 and checks rate==1.
+
+k6 grafana/k6:1.8.3 -> http://54.166.148.83 (rollout)
+  █ THRESHOLDS 
+    answered_by_version{version:0.2.0}
+    ✓ 'count>=0' count=4523
+    answered_by_version{version:1.0.0}
+    ✓ 'count>=0' count=278
+    checks
+    ✓ 'rate==1' rate=100.00%
+    http_req_failed
+    ✓ 'rate==0' rate=0.00%
+  █ TOTAL RESULTS 
+    checks_total.......: 9602    41.071151/s
+    checks_succeeded...: 100.00% 9602 out of 9602
+    checks_failed......: 0.00%   0 out of 9602
+    ✓ info 200
+    ✓ booths 200
+    CUSTOM
+    answered_by_version............: 4801   20.535576/s
+      { version:0.2.0 }............: 4523   19.346471/s
+      { version:1.0.0 }............: 278    1.189104/s
+    HTTP
+    http_req_duration..............: avg=206.98ms min=60.9µs  med=207.08ms max=561.43ms p(90)=219.43ms p(95)=224.38ms
+      { expected_response:true }...: avg=206.98ms min=60.9µs  med=207.08ms max=561.43ms p(90)=219.43ms p(95)=224.38ms
+    http_req_failed................: 0.00%  0 out of 9602
+    http_reqs......................: 9602   41.071151/s
+    EXECUTION
+    iteration_duration.............: avg=419.91ms min=384.5ms med=415.47ms max=793.11ms p(90)=439.22ms p(95)=448.8ms 
+    iterations.....................: 4801   20.535576/s
+    vus............................: 8      min=8         max=12
+    vus_max........................: 20     min=20        max=20
+    NETWORK
+    data_received..................: 3.7 MB 16 kB/s
+    data_sent......................: 768 kB 3.3 kB/s
+k6 exit 0
+
+=== Result
+- 0 failed of 9602 requests (http_req_failed 0.00 %, checks 100 %), k6 exit 0: second zero-error rolling update (first: evidence 81).
+- answered_by_version: 0.2.0 = 4523, 1.0.0 = 278: the switch to 1.0.0 happened under load.
+- p95 224 ms measured from the laptop (about 200 ms is the network round trip Astana -> us-east-1).

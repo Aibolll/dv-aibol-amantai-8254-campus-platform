@@ -1,5 +1,5 @@
 gh issue list --state all --limit 100 --json number,title,state,closedAt
-2026-12-13 21:36:31 UTC
+2026-12-14 02:12:38 UTC
 
 #1  CLOSED  closed 2026-12-13T11:56  feat: apply Career fair booths theme (variant dv-aibol-amantai-8254)
 #3  CLOSED  closed 2026-12-13T12:19  ci: security gates (gitleaks, Trivy, pip-audit, IaC scan, password policy)
@@ -19,5 +19,12 @@ gh issue list --state all --limit 100 --json number,title,state,closedAt
 #35  CLOSED  closed 2026-12-13T20:15  feat(secrets): rotate the MySQL backup password end to end
 #37  CLOSED  closed 2026-12-13T20:52  feat(monitoring): Prometheus, exporters and alert rules
 #39  CLOSED  closed 2026-12-13T21:17  ci: CD on main and release with production approval
+#42  CLOSED  closed 2026-12-13T22:16  feat(monitoring): Grafana with provisioned datasource and dashboard
+#45  CLOSED  closed 2026-12-13T23:15  docs: README, architecture diagram and report close-out
+#47  CLOSED  closed 2026-12-14T00:12  feat(logging): Loki and Alloy with request_id search and 7-day retention
+#50  CLOSED  closed 2026-12-14T00:53  docs(k8s): deploy 0.2.0 with zero failed requests (evidence 80, 81)
+#52  CLOSED  closed 2026-12-14T01:09  docs(monitoring): screenshot 47 PodRestarting firing (evidence 82)
+#54  CLOSED  closed 2026-12-14T01:14  docs(release): CHANGELOG 1.0.0 and release plan
+#56  OPEN  open  docs: final evidence, v1.0.0 facts and demo video link
 
-total issues: 18, open: 0
+total issues: 25, open: 1 (the open one is the issue of this final PR, closed by its merge)
