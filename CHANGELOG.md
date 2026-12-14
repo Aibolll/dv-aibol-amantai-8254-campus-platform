@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follo
 Each entry links the merged pull request.
 
 ## [Unreleased]
+### Added
+- Logging: Grafana Loki 3.7.11 (monolithic, 7-day retention) and Grafana Alloy v1.22.1 (DaemonSet through the
+  Kubernetes API), `request_id` search, Loki datasource in Grafana, ADR 0009 ([#48], [#49]).
+- Grafana 13.3.3 with the provisioned Prometheus datasource and dashboard ([#43], [#44]).
+- README with the architecture diagram, ADR 0008 (how secrets reach pods), report close-out ([#46]).
+
+### Deployed
+- `0.2.0` rolled out to k3s with `ops/deploy.sh` on 2026-12-14: 0 failed of 9602 requests under k6 (evidence 80, 81).
 
 ## [0.2.0] - 2026-12-14
 ### Added
@@ -69,3 +77,8 @@ Each entry links the merged pull request.
 [#36]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/36
 [#38]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/38
 [#40]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/40
+[#43]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/43
+[#44]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/44
+[#46]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/46
+[#48]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/48
+[#49]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/49

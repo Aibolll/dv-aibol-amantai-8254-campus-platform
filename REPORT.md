@@ -415,7 +415,7 @@ Loki 3.7.11 and Grafana Alloy v1.22.1 run in namespace `dv-aibol-amantai-8254-lo
 | Collection | Alloy DaemonSet reads pod logs through the Kubernetes API (no hostPath, read-only RBAC). Labels `namespace`, `pod`, `container`, `app`, `node`, `level`. Logs from all 5 namespaces arrive | 48 (sections 1, 3, 4) |
 | Storage | Loki monolithic, schema v13 + tsdb, filesystem on a 2Gi PVC (EBS data volume), ClusterIP only | 48, 50 |
 | request_id | the app writes one JSON line per request with `request_id` (header `X-Request-ID`, or generated). Alloy stores it as structured metadata (not a label, to avoid a stream per request) | 48 (section 5) |
-| Query | `{namespace="dv-aibol-amantai-8254", app="dv-aibol-amantai-8254-app"} \| request_id="dv8254-rid-235516-80d317" \| json` returns exactly one line: pod `…-dnwjp`, `GET /api/booths`, 200, 10.1 ms | 48, screenshot 49 |
+| Query (also screenshot `49-logging-request-id-grafana.png`) | `{namespace="dv-aibol-amantai-8254", app="dv-aibol-amantai-8254-app"} \| request_id="dv8254-rid-235516-80d317" \| json` returns exactly one line: pod `…-dnwjp`, `GET /api/booths`, 200, 10.1 ms | 48, screenshot 49 |
 | Retention | `retention_period: 168h` (7 days), compactor `retention_enabled: true` every 10 min. Justification: an incident found after a weekend plus analysis time; metrics are kept 3 days, backups 30; no extra AWS cost | 50 |
 | Grafana | datasource `Loki` (uid `loki`) provisioned from git; health OK | 48 (section 2) |
 | Network | NetworkPolicy: only Alloy and Grafana reach Loki:3100; the app pod is refused | 48 (section 6) |
@@ -452,7 +452,10 @@ Evidence:
 | `deploy-production` | waited for the required reviewer (screenshot taken), then approved in the browser by the student | `52-ci-release-approval.png` |
 | deploy plan (job summary) | tag, commit, image ID `sha256:7920e624…fd223`, deploy and rollback commands | `52b-ci-release-deploy-plan.png` |
 
-_TODO: run `ops/deploy.sh 0.2.0` with k6 (morning, separate approval)._
+| `ops/deploy.sh 0.2.0` (2026-12-14 00:42–00:44 UTC) | release assets verified (SHA256SUMS, image ID `sha256:7920e624…fd223` = the image CI scanned); pushed `0.2.0` + `c3e7fd25a843` to ECR (immutable); one `kubectl patch` → revision 4; `/info` = 0.2.0 | `80-k8s-deploy-0.2.0.txt` |
+| k6 during the deploy (20 it/s, 4 min) | **0 failed of 9602 requests**; answers from 0.1.0 (3234) then 0.2.0 (1567); p95 225 ms from the laptop | `81-k8s-deploy-0.2.0-k6.txt` |
+
+The full path works end to end: tag `v0.2.0` → release pipeline (Trivy gate, SBOM, attestation) → approval in the `production` Environment → `ops/deploy.sh` checks the same bits → ECR → zero-error rolling update. Rollback: `ops/deploy.sh --rollback` (`docs/rollback.md`).
 
 ## 13. Infrastructure as Code (Terraform)
 Code in `terraform/` (Terraform ≥ 1.6, tested with 1.17.3; providers `hashicorp/aws` 6.75.0, `hashicorp/random` 3.9.1, pinned in the committed `.terraform.lock.hcl`). Variables and outputs are documented in `terraform/README.md`.
@@ -493,16 +496,11 @@ _TODO: `54-iac-destroy-reapply.txt`._
 |---|---|
 | [0001](docs/adr/0001-single-node-k3s-on-ec2.md) | single-node k3s on one EC2 t3.medium, no NAT, MySQL inside the cluster, private subnet empty |
 | [0002](docs/adr/0002-s3-bucket-via-cli-lab-scp.md) | S3 backup bucket created through the AWS CLI (`terraform_data`), because the lab SCP blocks `s3:GetBucketObjectLockConfiguration`; all bucket settings stay Terraform resources |
-
 | [0003](docs/adr/0003-ecr-pull-secret-node-timer.md) | ECR pull secret refreshed by a systemd timer on the node (boot + every 6 h), not a CronJob: the two helper images would add 35 HIGH (aws-cli 14 + kubectl 21) and Secret-writing RBAC |
-
 | [0004](docs/adr/0004-mysql-backup-strategy.md) | daily `mysqldump` 04:53 UTC as `backup` (read-only) → gzip → S3 (SHA-256, 30-day lifecycle); restore tested on a temporary MySQL; `mysql:8.4.13.1` (28 HIGH) accepted, server upgrade planned |
-
 | [0005](docs/adr/0005-secret-rotation.md) | rotation of the `backup` password end to end (old one rejected 1045, new one accepted); runbook for a leaked `app_rw` password |
-
-| [0007](docs/adr/0007-cd-without-cloud-keys.md) | CD/release without cloud keys: GitHub builds, scans, signs, gates by Environment approval; the student deploys with `ops/deploy.sh` (image ID check); production would use OIDC role + ECR push + ArgoCD |
 | [0006](docs/adr/0006-monitoring-prometheus-in-cluster.md) | Prometheus + exporters in the cluster, retention 3 days, no Alertmanager / ALB / CloudWatch; PSA exception for node-exporter only; mysqld-exporter as `app_ro`; accepted CVE |
-
+| [0007](docs/adr/0007-cd-without-cloud-keys.md) | CD/release without cloud keys: GitHub builds, scans, signs, gates by Environment approval; the student deploys with `ops/deploy.sh` (image ID check); production would use OIDC role + ECR push + ArgoCD |
 | [0008](docs/adr/0008-secrets-to-pods-sync-script.md) | secrets reach pods through a sync script on the node (instance role, `/dev/fd`), files + `*_FILE` in pods; ESO rejected without IRSA |
 | [0009](docs/adr/0009-logging-loki-alloy.md) | Loki monolithic (filesystem, 7-day retention) + Alloy DaemonSet through the Kubernetes API (no hostPath, PSA restricted); request_id as structured metadata |
 
