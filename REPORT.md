@@ -137,7 +137,14 @@ Note: the project has one developer, so the required number of approving reviews
 | `v0.1.0` | `2f36f05` (PR #16) | historical, created with `gh release create`: no pipeline existed at that commit, no assets; image `0.1.0` was built from `123c5cb` with identical app code |
 | `v0.2.0` (annotated) | `c3e7fd2` (PR #40) | first release through `release.yml`: verify → build (Trivy gate) → attest → GitHub Release (image tar.gz, SBOM, Trivy report, `image-metadata.txt`, `SHA256SUMS`) → `deploy-production` approved by the student (screenshots 52, 52b) |
 
-_TODO: `v1.0.0` and tag `final` on the submitted commit._
+Order for the final release (2026-12-14):
+1. `CHANGELOG.md` section `[1.0.0]`; the app code is unchanged since 0.2.0, the platform and the docs are complete.
+2. Annotated tag `v1.0.0` on that merge commit → `release.yml`: verify (tag on main, CHANGELOG section) → build with the Trivy gate → attest → GitHub Release → `deploy-production`, approved by the student.
+3. `ops/deploy.sh 1.0.0` under k6.
+4. Evidence PR with the demo video link.
+5. Tag `final` on that last commit.
+
+_TODO: v1.0.0 release run and deploy (evidence 84, 85), re-captured 06/07/08, tag `final`._
 
 ## 4. Cloud and network
 Defined in `terraform/network.tf` and `terraform/security_groups.tf`; design decision in `docs/adr/0001-single-node-k3s-on-ec2.md`.
