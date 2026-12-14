@@ -5,14 +5,35 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follo
 Each entry links the merged pull request.
 
 ## [Unreleased]
-### Added
-- Logging: Grafana Loki 3.7.11 (monolithic, 7-day retention) and Grafana Alloy v1.22.1 (DaemonSet through the
-  Kubernetes API), `request_id` search, Loki datasource in Grafana, ADR 0009 ([#48], [#49]).
-- Grafana 13.3.3 with the provisioned Prometheus datasource and dashboard ([#43], [#44]).
-- README with the architecture diagram, ADR 0008 (how secrets reach pods), report close-out ([#46]).
 
-### Deployed
-- `0.2.0` rolled out to k3s with `ops/deploy.sh` on 2026-12-14: 0 failed of 9602 requests under k6 (evidence 80, 81).
+## [1.0.0] - 2026-12-14
+The complete platform for the course defence. The application code (`app/`, `Dockerfile`,
+`requirements.txt`) is unchanged since 0.2.0; this release adds observability, documentation and the
+verified production runs.
+
+### Added
+- Grafana 13.3.3 with the provisioned Prometheus datasource and the Career Fair Booths dashboard.
+  ClusterIP only; admin password from Secrets Manager ([#43], [#44]).
+- Logging: Grafana Loki 3.7.11 (monolithic, schema v13, 7-day retention) and Grafana Alloy v1.22.1
+  (DaemonSet reading pod logs through the Kubernetes API, PSA restricted). Adds `request_id` search, the
+  Loki datasource in Grafana and ADR 0009 ([#48], [#49]).
+- README with the architecture diagram, deploy-from-zero, cost and teardown; ADR 0008 (how secrets reach
+  pods); REPORT close-out ([#46]).
+- Release evidence for v0.1.0 / v0.2.0 ([#41]).
+
+### Verified
+- `0.2.0` rolled out to k3s with `ops/deploy.sh`: 0 failed of 9602 requests under k6 (evidence 80, 81) ([#51]).
+- Alert `PodRestarting` fired again on purpose, 9 s after a SIGTERM in one pod (screenshot 47, evidence 82) ([#53]).
+
+### Security
+- Accepted image risks are documented with reasons and scoped in `.trivyignore.yaml`: 6 HIGH CVEs in
+  Grafana 13.3.3 (ADR 0006) and 1 HIGH GHSA in Alloy v1.22.1 (ADR 0009, no OTLP receiver configured).
+  Loki 3.7.11 has no fixable HIGH/CRITICAL findings. Images of the logging stack are pinned by digest.
+
+### Known limitations
+- AWS Learner Lab: no IAM, so no GitHub OIDC or IRSA. Deploys run from the laptop with short-lived lab
+  credentials (ADR 0007). The single node has no NAT, and the private subnet is empty (ADR 0001).
+- No Traefik access logs; the request_id is followed in the app log.
 
 ## [0.2.0] - 2026-12-14
 ### Added
@@ -82,3 +103,6 @@ Each entry links the merged pull request.
 [#46]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/46
 [#48]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/48
 [#49]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/49
+[#41]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/41
+[#51]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/51
+[#53]: https://github.com/Aibolll/dv-aibol-amantai-8254-campus-platform/pull/53
