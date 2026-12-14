@@ -62,7 +62,7 @@ Rules:
 | 47 | `47-monitoring-alert-firing.png` | one alert in state Firing | 10 | screenshot needed from student |
 | 47 | `47-monitoring-alert-fired.txt` | SIGTERM to PID 1 in one app pod under k6 → PodRestarting firing; k6 0.40 % failed (explained) | 10 | done |
 | 48 | `48-logging-request-id-query.txt` | LogQL query following one request_id + result; Alloy streams per namespace, NetworkPolicy Alloy/Grafana -> Loki OK, app pod refused; no secrets in logs; memory | 11 | done |
-| 49 | `49-logging-request-id-grafana.png` | same query in Grafana Explore | 11 | screenshot needed from student |
+| 49 | `49-logging-request-id-grafana.png` | same query in Grafana Explore: 1 line, GET /api/booths 200 | 11 | done |
 | 50 | `50-logging-loki-retention.txt` | running Loki /config: retention_period 1w, compactor retention_enabled, schema v13 tsdb, structured metadata; PVC 2Gi; justification | 11 | done |
 | 51 | `51-ci-main-cd-run.png` | merge to main → `cd` run: build → Trivy → SBOM → attest → artifact (no ECR/deploy from GitHub, ADR 0007) | 12 | done |
 | 52 | `52-ci-release-approval.png` | tag v0.2.0 → `release` run, job `deploy-production` waiting for review (Environment `production`) / approved | 12 | done |
@@ -94,15 +94,16 @@ Rules:
 | 77 | `77-k8s-app-browser.png` | browser: `http://<public IP>/info`, version 0.1.0, pod name | 6 | done |
 | 78 | `78-db-s3-backup-object.png` | S3 console → `dv-aibol-amantai-8254-backups-633116844163` → `mysql/career_fair/…` → backup object: size, Server-side encryption, Checksum SHA-256 | 7 | done |
 | 79 | `79-monitoring-grafana-provisioned.txt` | Grafana health, datasource Prometheus OK, dashboard provisioned (11 panels), anonymous 401, ClusterIP, memory | 10 | done |
+| 80 | `80-k8s-deploy-0.2.0.txt` | `ops/deploy.sh 0.2.0`: SHA256SUMS + image ID verified, push 0.2.0 + c3e7fd25a843 to ECR, revision 4, /info 0.2.0, healthcheck 11/11 | 6, 12 | done |
+| 81 | `81-k8s-deploy-0.2.0-k6.txt` | k6 during the 0.2.0 rollout: 0 failed of 9602, both versions answered | 6, 12 | done |
 
 ## Screenshots the student must take (Claude cannot)
 
-Already taken: 00, 05, 10, 11, 12, 44, 45, 51, 52, 52b, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 77, 78.
+Already taken: 00, 05, 10, 11, 12, 44, 45, 49, 51, 52, 52b, 55, 57, 61, 63, 64, 65, 66, 67, 69, 70, 72, 77, 78.
 
 | # | File | When | Where / how |
 |---|---|---|---|
 | 47 | `47-monitoring-alert-firing.png` | within 10 min after a restart (PodRestarting has a 10-min window) | Prometheus http://localhost:9090/alerts → PodRestarting FIRING (re-trigger with the same python SIGTERM command if the window passed) |
-| 49 | `49-logging-request-id-grafana.png` | Grafana port forwarding (ClusterIP 10.43.100.160:3000) | Grafana → Explore → datasource Loki → code mode: `{namespace="dv-aibol-amantai-8254", app="dv-aibol-amantai-8254-app"} \| request_id="dv8254-rid-235516-80d317" \| json`, time range Last 6 hours → one line, GET /api/booths 200, labels pod/app visible |
 
 Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel visible. Save into `docs/evidence/` with exactly this name.
 
@@ -120,8 +121,8 @@ Before every screenshot: no AWS keys, tokens, passwords or "AWS Details" panel v
 | 8 | 8 Secret management | done (41, 42, 43, ECR timer); ADR "how secrets reach pods" left | docs module |
 | 9 | 9 Security CI gates | re-capture 15 with `terraform/` + `k8s/` scanned | k8s manifests |
 | 10 | 10 Monitoring | done (44, 45, 46, 47 txt, 79); screenshot 47 left (re-trigger PodRestarting) | student + approval |
-| 11 | 11 Logging | done (48, 50); screenshot 49 left | student |
-| 12 | 12 CI/CD | whole section (evidence 51, 52) | CD module |
+| 11 | 11 Logging | done (48, 49, 50) | — |
+| 12 | 12 CI/CD | done (06–08, 51, 52, 52b, 80, 81) | — |
 | 13 | 13 Terraform | evidence 54 (destroy → re-apply) | end of project |
 | 14 | 14 ADRs | done: 0001–0009 | — |
 | 15 | 15 Cost and teardown | COST_LOG summary, final destroy (56) | end of project |
