@@ -372,7 +372,7 @@ All jobs are defined in `.github/workflows/ci.yml`. Scanner images are pinned to
 | AWS-0104 | CRITICAL | `terraform/security_groups.tf` | unrestricted egress: no NAT/VPC endpoints in the lab, node must reach ECR, S3, Secrets Manager, SSM, apt over HTTPS; ingress stays restricted |
 | AWS-0132 | HIGH | `terraform/registry_storage.tf` | SSE-S3 instead of a customer managed KMS key: IAM is fixed in the lab, a CMK policy cannot be scoped to a least-privilege role |
 
-No image (CVE) exceptions.
+Accepted image (CVE) exceptions exist and are listed in `.trivyignore.yaml`, each with its reason: 1 for mysqld-exporter (path-scoped to `bin/mysqld_exporter`), 6 for Grafana 13.3.3 and 1 for Alloy v1.22.1. They are explained in ADR 0006 and ADR 0009 and in sections 10 and 11.
 
 **Password policy (variant: min 16, symbol not required).** `app/security.py` requires length ≥ 16, an upper-case letter, a lower-case letter, a digit and "not a common password"; a symbol is reported (`has_symbol`) but not required (`PASSWORD_REQUIRE_SYMBOL=false`). This mirrors MySQL `validate_password` (length=16, mixed_case_count=1, number_count=1, special_char_count=0). The CI job starts the app with a throwaway `SECRET_KEY` generated inside the job (masked, never printed) and checks 6 weak examples (must be rejected, including a 15-char one and a common 16-char one) and 3 strong ones (must be accepted, including `CareerFairBooths2026` without a symbol).
 
