@@ -1,5 +1,5 @@
 gh pr list --state merged --limit 100 --json number,title,mergedAt,author,headRefName
-2026-12-13 21:36:31 UTC
+2026-12-14 02:12:38 UTC
 
 #2  merged 2026-12-13T11:56  Aibolll  feat/career-fair-booths-theme  feat: career fair booths theme
 #4  merged 2026-12-13T12:19  Aibolll  ci/security-gates  ci: security gates (gitleaks, trivy, pip-audit, iac scan, password policy)
@@ -23,5 +23,14 @@ gh pr list --state merged --limit 100 --json number,title,mergedAt,author,headRe
 #36  merged 2026-12-13T20:15  Aibolll  feat/rotate-backup-password  feat(secrets): rotate the MySQL backup password end to end
 #38  merged 2026-12-13T20:52  Aibolll  feat/monitoring  feat(monitoring): Prometheus, exporters and alert rules
 #40  merged 2026-12-13T21:17  Aibolll  ci/cd-release  ci: CD on main and release with production approval
+#41  merged 2026-12-13T21:39  Aibolll  docs/release-evidence  docs(ci): release evidence 06, 07, 08, screenshots 51, 52, 52b
+#43  merged 2026-12-13T22:16  Aibolll  feat/grafana  feat(monitoring): Grafana with provisioned datasource and dashboard
+#44  merged 2026-12-13T22:35  Aibolll  docs/monitoring-screenshots  docs(monitoring): screenshots 44 (Prometheus targets) and 45 (Grafana dashboard)
+#46  merged 2026-12-13T23:15  Aibolll  docs/readme-report-close  docs: README, architecture diagram and report close-out
+#48  merged 2026-12-14T00:12  Aibolll  feat/logging  feat(logging): Loki and Alloy with request_id search and 7-day retention
+#49  merged 2026-12-14T00:17  Aibolll  docs/logging-screenshot  docs(logging): screenshot 49 (request_id query in Grafana Explore)
+#51  merged 2026-12-14T00:53  Aibolll  docs/deploy-0.2.0  docs(k8s): deploy 0.2.0 with zero failed requests (evidence 80, 81)
+#53  merged 2026-12-14T01:09  Aibolll  docs/alert-screenshot-47  docs(monitoring): screenshot 47 PodRestarting firing (evidence 82)
+#55  merged 2026-12-14T01:14  Aibolll  docs/changelog-1.0.0  docs(release): CHANGELOG 1.0.0 and release plan
 
-merged PRs: 22 (requirement: >= 8). All squash-merged after 6 required checks (branch protection, evidence 05).
+merged PRs: 31 (requirement: >= 8), plus this final PR. All squash-merged by Aibolll after the 6 required checks (branch protection, evidence 05).

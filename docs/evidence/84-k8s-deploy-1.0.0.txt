@@ -1,0 +1,65 @@
+ops/deploy.sh 1.0.0   (student laptop, lab keys in env; k6 ops/load.sh rollout running at the same time, see evidence 85)
+2026-12-14 01:31:39 UTC (deploy 01:27:15-01:30:41 UTC)
+
+Release v1.0.0 = annotated tag on commit 802b1a6ee674 (PR #55), release run 49190726169: verify, build (Trivy gate), attest,
+release, deploy-production - all success; production approved in the browser by Aibolll (GitHub approvals API: approved, env production).
+Before: Deployment on image 0.2.0 (revision 4), 2 replicas, maxSurge 1 / maxUnavailable 0; ECR had no tag 1.0.0.
+
+=== ops/deploy.sh output (the ECR login token goes through --password-stdin and is never printed)
+deploy start 01:27:15 UTC
+dv-aibol-amantai-8254-app-1.0.0.tar.gz: OK
+image-metadata.txt: OK
+verified: SHA256SUMS ok, image ID sha256:d584b8c590ff37c6e794e524fb2e520f1bc386248a767164d24754041cd9a9c8 = the image scanned and attested by CI (commit 802b1a6ee67492633199a2a6d09c57f24e71e67e)
+633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:1.0.0
+633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:802b1a6ee674
+ECR dv-aibol-amantai-8254-app:1.0.0 digest sha256:d584b8c590ff37c6e794e524fb2e520f1bc386248a767164d24754041cd9a9c8
+deployment.apps/dv-aibol-amantai-8254-app patched
+deployment "dv-aibol-amantai-8254-app" successfully rolled out
+3         image 0.1.0 (initial deploy from git)
+4         image 0.2.0 (release v0.2.0, commit c3e7fd25a843, ops/deploy.sh)
+5         image 1.0.0 (release v1.0.0, commit 802b1a6ee674, ops/deploy.sh)
+POD                                          IMAGE                                                                          READY
+dv-aibol-amantai-8254-app-66b7db9bb4-g5dtq   633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:1.0.0   true
+dv-aibol-amantai-8254-app-66b7db9bb4-hzs4q   633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:1.0.0   true
+dv-aibol-amantai-8254-app-66b7db9bb4-k6t6l   633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:1.0.0   true
+dv-aibol-amantai-8254-app-68b9886df-rtnfr    633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.2.0   false
+dv-aibol-amantai-8254-app-68b9886df-td86d    633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:0.2.0   true
+[ssm status: Success, remote exit code: 0]
+deployed 1.0.0. Rollback: ops/deploy.sh --rollback (or ops/deploy.sh <previous version>)
+deploy exit 0
+deploy end 01:30:41 UTC
+(rollout status printed 10 'Waiting for deployment ... rollout to finish' lines; the pod list above was taken right after
+ the rollout, while the last 0.2.0 pod was still terminating)
+
+=== after the deploy
+### curl http://54.166.148.83/info
+{"app":"Career Fair Booths","owner":"Aibol Amantai (dv-aibol-amantai-8254)","version":"1.0.0","git_sha":"802b1a6ee67492633199a2a6d09c57f24e71e67e","hostname":"dv-aibol-amantai-8254-app-66b7db9bb4-k6t6l","db_engine":"mysql","storage_backend":"s3","analytics":false}
+dv-aibol-amantai-8254-app-66b7db9bb4-g5dtq   633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:1.0.0   true   0
+dv-aibol-amantai-8254-app-66b7db9bb4-hzs4q   633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:1.0.0   true   0
+dv-aibol-amantai-8254-app-66b7db9bb4-k6t6l   633116844163.dkr.ecr.us-east-1.amazonaws.com/dv-aibol-amantai-8254-app:1.0.0   true   0
+dv-aibol-amantai-8254-app   Deployment/dv-aibol-amantai-8254-app   cpu: 3%/60%   2     4     3     7h50m
+mysql revision dv-aibol-amantai-8254-mysql-87cf5b78, ready 1/1
+dv-aibol-amantai-8254-k3s-server   184m   9%    2169Mi   56%   
+[ssm status: Success, remote exit code: 0]
+### ops/healthcheck.sh
+OK    node running, public IP 54.166.148.83
+OK    http://54.166.148.83/healthz -> 200
+OK    http://54.166.148.83/readyz -> 200
+OK    newest backup 5 h old (2026-12-13T20:10:04+00:00)
+OK    k3s service active
+OK    node Ready
+OK    all pods in dv-aibol-amantai-8254 ready
+OK    MySQL answers ping
+OK    ECR pull secret refreshed 2 h ago
+OK    ECR refresh timer active
+OK    data volume /mnt/k3s-data 2% used
+---
+failed checks: 0
+
+=== Result
+- pushed to ECR (immutable): dv-aibol-amantai-8254-app:1.0.0 and :802b1a6ee674, digest sha256:d584b8c5...41cd9a9c8 =
+  the image ID CI scanned and attested; SHA256SUMS of the release assets verified before docker load.
+- revision 5 'image 1.0.0 (release v1.0.0, commit 802b1a6ee674, ops/deploy.sh)'; /info = 1.0.0, git_sha 802b1a6.
+- all app pods 1.0.0, Ready, 0 restarts (3 = HPA reaction to the k6 load, back to 2 later); healthcheck 11/11 OK;
+  MySQL StatefulSet revision 87cf5b78 unchanged.
+- rollback (not needed): ops/deploy.sh --rollback (undo to 0.2.0) or ops/deploy.sh 0.2.0 (tag exists, no push).

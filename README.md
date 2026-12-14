@@ -192,7 +192,7 @@ The dump holds booth data, no passwords. Record the demo video before the destro
 ## Documentation
 - Report: [REPORT.md](REPORT.md). Evidence: `docs/evidence/`, indexed in [EVIDENCE_TODO.md](EVIDENCE_TODO.md). Changes: [CHANGELOG.md](CHANGELOG.md). Rollback: [docs/rollback.md](docs/rollback.md).
 - ADRs: [0001 single-node k3s](docs/adr/0001-single-node-k3s-on-ec2.md), [0002 S3 via CLI (lab SCP)](docs/adr/0002-s3-bucket-via-cli-lab-scp.md), [0003 ECR pull secret timer](docs/adr/0003-ecr-pull-secret-node-timer.md), [0004 backups](docs/adr/0004-mysql-backup-strategy.md), [0005 secret rotation](docs/adr/0005-secret-rotation.md), [0006 monitoring](docs/adr/0006-monitoring-prometheus-in-cluster.md), [0007 CD without cloud keys](docs/adr/0007-cd-without-cloud-keys.md), [0008 secrets to pods](docs/adr/0008-secrets-to-pods-sync-script.md), [0009 logging Loki + Alloy](docs/adr/0009-logging-loki-alloy.md).
-- Demo video: _link added after recording_.
+- Demo video: [Google Drive](https://drive.google.com/file/d/1ybCjSssSDnTrpsauNlq6GWURibJnLhdO/view?usp=sharing). No voice-over, 2:46; I give the commentary live at the defence.
 
 ## Logs (Loki)
 Grafana → Explore → datasource **Loki**:
