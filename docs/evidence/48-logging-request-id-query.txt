@@ -1,0 +1,49 @@
+curl -H 'X-Request-ID: dv8254-rid-235516-80d317' http://54.166.148.83/api/booths (student PC); then on the node via SSM: LogQL through the Grafana datasource proxy /api/datasources/proxy/uid/loki/loki/api/v1/query_range (admin password from the K8s Secret via curl -K <(...), never printed)
+2026-12-13 23:55:16 UTC
+
+Loki 3.7.11 + Grafana Alloy v1.22.1 in namespace dv-aibol-amantai-8254-logging (PSA restricted). Alloy reads pod
+logs through the Kubernetes API (loki.source.kubernetes, no hostPath), labels namespace/pod/container/app/node,
+parses app JSON: level -> label, request_id -> structured metadata (not a label: one value per request).
+
+=== A. one request with a known request_id, sent from the student PC
+### from the student PC: curl -H 'X-Request-ID: dv8254-rid-235516-80d317' http://54.166.148.83/api/booths
+HTTP/1.1 200 OK
+X-Request-Id: dv8254-rid-235516-80d317
+
+=== B. checks on the node (20 s later)
+### 1. Alloy -> Kubernetes API: discovered targets, errors in Alloy log (last 15 min)
+alloy warn+error lines: 6 (all at 23:53:54 UTC: "tailer stopped; will retry" for pod dv-aibol-amantai-8254-grafana-7f95bcbb9c-qzjw4, the old Grafana pod deleted by the datasource rollout - expected)
+### 2. Grafana -> Loki (datasource health through the NetworkPolicy)
+status=OK | Data source successfully connected.
+### 3. Alloy -> Loki: streams per namespace in the last 15 min (label values)
+namespaces: dv-aibol-amantai-8254, dv-aibol-amantai-8254-logging, dv-aibol-amantai-8254-monitoring, dv-aibol-amantai-8254-node-exporter, kube-system
+app label values: dv-aibol-amantai-8254-alloy, dv-aibol-amantai-8254-app, dv-aibol-amantai-8254-grafana, dv-aibol-amantai-8254-kube-state-metrics, dv-aibol-amantai-8254-loki, dv-aibol-amantai-8254-mysql, dv-aibol-amantai-8254-mysqld-exporter, dv-aibol-amantai-8254-node-exporter, dv-aibol-amantai-8254-prometheus, traefik
+labels: app, container, instance, job, level, namespace, node, pod, service_name
+### 4. app logs arrive: count of app lines in the last 5 min
+app lines (5m): 182
+### 5. LogQL: follow one request_id
+query: {namespace="dv-aibol-amantai-8254", app="dv-aibol-amantai-8254-app"} | request_id="dv8254-rid-235516-80d317" | json | line_format "{{.ts}} pod={{.pod}} request_id={{.request_id}} {{.method}} {{.path}} status={{.status}} duration_ms={{.duration_ms}}"
+streams: 1
+stream labels: {'namespace': 'dv-aibol-amantai-8254', 'app': 'dv-aibol-amantai-8254-app', 'pod': 'dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp', 'container': 'app', 'level': 'INFO', 'node': 'dv-aibol-amantai-8254-k3s-server'}
+   2026-12-13T23:55:16.411+00:00 pod=dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp request_id=dv8254-rid-235516-80d317 GET /api/booths status=200 duration_ms=10.1
+### 6. NetworkPolicy: Loki is NOT reachable from other pods (app pod -> loki:3100)
+app pod -> loki:3100 blocked: ConnectionRefusedError [Errno 111] Connection refused
+### 7. no secrets in collected logs (last 1 h, all namespaces): number of lines matching secret-like words
+matching lines: 143
+   {'container': 'grafana', 'namespace': 'dv-aibol-amantai-8254-monitoring'} 139
+   {'container': 'loki', 'namespace': 'dv-aibol-amantai-8254-logging'} 6
+### 8. memory
+dv-aibol-amantai-8254-alloy-t4dd9   5m    54Mi   
+dv-aibol-amantai-8254-loki-0        9m    70Mi   
+dv-aibol-amantai-8254-k3s-server   186m   9%    1913Mi   49%   
+[ssm status: Success, remote exit code: 0]
+
+=== Notes
+- section 5 = the request_id query: exactly one line, pod dv-aibol-amantai-8254-app-56bbbc58b8-dnwjp, GET /api/booths, status 200, 10.1 ms.
+  The same query for Grafana Explore (datasource Loki): screenshot 49-logging-request-id-grafana.png.
+- section 6: NetworkPolicy dv-aibol-amantai-8254-loki-ingress admits only Alloy and Grafana; Alloy -> Loki works (sections 3-5),
+  Grafana -> Loki works (section 2), the app pod is refused.
+- section 7: the 143 matching lines were inspected with values masked: Grafana DB migrations (logger=secret-migrator,
+  'Executing migration'), 'Failed to authenticate request' (the anonymous-access 401 test), Loki ring 'tokens' messages
+  and Loki 'executing query' lines that contain this search query itself. No password, key or token VALUE in the logs.
+- this file contains only request_id, path, status, label names and counts; no secret.

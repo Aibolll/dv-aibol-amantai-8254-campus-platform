@@ -19,7 +19,7 @@ Evidence files are in `docs/evidence/` (flat folder, `NN-<section>-<description>
 | db_engine | mysql | `compose.yaml` (mysql:8.4.6), `.env.example` (DB_URL), `k8s/mysql/statefulset.yaml` (self-hosted MySQL 8.4.6 + PVC), `sql/roles.mysql.sql` |
 | clickhouse_required | no | ClickHouse removed from `compose.yaml` |
 | cluster | k3s-1-node | `terraform/compute.tf` (one `aws_instance`), `terraform/user_data.sh.tftpl` (k3s server), `docs/adr/0001-single-node-k3s-on-ec2.md` |
-| logging_stack | loki-alloy | **not deployed yet**: section 11 (honest status, option (a) planned for the morning of 2026-12-14) |
+| logging_stack | loki-alloy | `k8s/logging/` (Loki 3.7.11 + Alloy v1.22.1), `k8s/monitoring/grafana/datasource.yaml` (Loki datasource), ADR 0009, evidence 48–50 |
 | password_min_length | 16 | `.env.example`, `app/security.py` (DEFAULT_MIN_LENGTH=16), `app/config.py` (default 16), `ops/check_password_policy.sh` + CI job `password-policy`, `tests/test_app.py`, _TODO: MySQL validate_password_ |
 | password_require_symbol | no | `app/security.py` (DEFAULT_REQUIRE_SYMBOL=False), `app/config.py` (PASSWORD_REQUIRE_SYMBOL=false), CI job `password-policy`, `sql/roles.mysql.sql` (`validate_password.special_char_count = 0`), evidence 37 |
 | hpa_cpu_target | 60 | `k8s/app/hpa.yaml` (`averageUtilization: 60`), evidence 30 |
@@ -204,7 +204,7 @@ Push: `aws ecr get-login-password | docker login --password-stdin` (student's sh
 ## 6. Orchestration (k3s)
 **Cluster:** one k3s server on EC2 (`dv-aibol-amantai-8254-k3s-server`, t3.medium, private IP 10.148.1.223), k3s `v1.36.7+k3s1`, containerd 2.3.7, Ubuntu 24.04.5; status **Ready**; system pods (CoreDNS, Traefik, local-path-provisioner, metrics-server) Running. `default-local-storage-path` = `/mnt/k3s-data/local-path` (separate 20 GB gp3 EBS data volume `dv-aibol-amantai-8254-ebs-k3s-data`, root is a 30 GB gp3 volume), `secrets-encryption: true`. Memory after boot: 3.8 GiB total, ~2.6 GiB available. Evidence `27-k8s-nodes-wide.txt`.
 
-**App manifests** (`k8s/`, plain YAML + Kustomize, `kubectl apply -k k8s/`). Written and validated, **not deployed yet**:
+**App manifests** (`k8s/`, plain YAML + Kustomize, applied with `ops/k8s_apply.sh`; deployed since 2026-12-13, see the evidence below):
 
 | File | Object | Key settings |
 |---|---|---|
@@ -408,13 +408,24 @@ Screenshots taken through SSM port forwarding to the ClusterIP (no Ingress):
 _TODO: screenshot 47 (`/alerts` with PodRestarting FIRING; needs a new SIGTERM in one app pod, the 10-min window of the first test has passed)._
 
 ## 11. Logging (Loki + Alloy)
-**Status: not done.** Loki and Alloy are not deployed, so there is no request_id query and no retention config (evidence 48–50 are missing).
+Loki 3.7.11 and Grafana Alloy v1.22.1 run in namespace `dv-aibol-amantai-8254-logging` (PSA restricted, images pinned by digest). Manifests are in `k8s/logging/`; the reasoning is in ADR [0009](docs/adr/0009-logging-loki-alloy.md).
 
-What exists:
-- every app log line carries a `request_id` (header `X-Request-ID`);
-- `kubectl logs` works (README Troubleshooting).
+| Item | Implementation | Evidence |
+|---|---|---|
+| Collection | Alloy DaemonSet reads pod logs through the Kubernetes API (no hostPath, read-only RBAC). Labels `namespace`, `pod`, `container`, `app`, `node`, `level`. Logs from all 5 namespaces arrive | 48 (sections 1, 3, 4) |
+| Storage | Loki monolithic, schema v13 + tsdb, filesystem on a 2Gi PVC (EBS data volume), ClusterIP only | 48, 50 |
+| request_id | the app writes one JSON line per request with `request_id` (header `X-Request-ID`, or generated). Alloy stores it as structured metadata (not a label, to avoid a stream per request) | 48 (section 5) |
+| Query | `{namespace="dv-aibol-amantai-8254", app="dv-aibol-amantai-8254-app"} \| request_id="dv8254-rid-235516-80d317" \| json` returns exactly one line: pod `…-dnwjp`, `GET /api/booths`, 200, 10.1 ms | 48, screenshot 49 |
+| Retention | `retention_period: 168h` (7 days), compactor `retention_enabled: true` every 10 min. Justification: an incident found after a weekend plus analysis time; metrics are kept 3 days, backups 30; no extra AWS cost | 50 |
+| Grafana | datasource `Loki` (uid `loki`) provisioned from git; health OK | 48 (section 2) |
+| Network | NetworkPolicy: only Alloy and Grafana reach Loki:3100; the app pod is refused | 48 (section 6) |
+| No secrets in logs | regex search over all collected logs: matches were only migration names, the 401 test and Loki ring "tokens"; no values | 48 (section 7) |
+| Footprint | Loki 70 MiB, Alloy 54 MiB; node 49 % | 48 (section 8) |
 
-Decision: option (a) is to add Loki (monolithic, filesystem, 7-day retention) and Alloy (DaemonSet) on the morning of 2026-12-14. It runs only after the 0.2.0 deploy, screenshot 47 and the tags, and only if it is done by 08:00 Astana. Otherwise this section stays "not done".
+Accepted risks:
+- **Alloy HIGH `GHSA-vf52-ppm4-c35w`:** in the OTLP receiver, which is not configured (ADR 0009).
+- **Single Loki replica:** short gaps are possible during its own restart.
+- **No Traefik access logs:** the request_id is followed through the app log; the app is the only service in the request path that logs it.
 
 ## 12. CI/CD
 ADR `docs/adr/0007-cd-without-cloud-keys.md`. Third-party actions are pinned to commit SHAs; there are no AWS keys in GitHub.
@@ -493,8 +504,7 @@ _TODO: `54-iac-destroy-reapply.txt`._
 | [0006](docs/adr/0006-monitoring-prometheus-in-cluster.md) | Prometheus + exporters in the cluster, retention 3 days, no Alertmanager / ALB / CloudWatch; PSA exception for node-exporter only; mysqld-exporter as `app_ro`; accepted CVE |
 
 | [0008](docs/adr/0008-secrets-to-pods-sync-script.md) | secrets reach pods through a sync script on the node (instance role, `/dev/fd`), files + `*_FILE` in pods; ESO rejected without IRSA |
-
-No ADR for Loki + Alloy: logging is not implemented yet (section 11).
+| [0009](docs/adr/0009-logging-loki-alloy.md) | Loki monolithic (filesystem, 7-day retention) + Alloy DaemonSet through the Kubernetes API (no hostPath, PSA restricted); request_id as structured metadata |
 
 ## 15. Cost and teardown
 AWS Pricing Calculator (screenshot `55-docs-cost-estimate.png`), us-east-1, if everything ran 24/7: Amazon EC2 (t3.medium + EBS) **$34.37/month** + AWS Secrets Manager (6 secrets) **$2.40/month** = **$36.77/month** ($441.24 for 12 months). Real lab usage is far lower because the instance runs only during sessions (≈ $0.056/h up, ≈ $0.009/h stopped; see `COST_LOG.md`).
@@ -528,7 +538,7 @@ _TODO: final `terraform destroy` output (56), after the defence and the demo vid
 - Traefik metrics in the 5xx alert.
 - A dedicated `exporter` MySQL account.
 - k3s secrets encryption.
-- Loki + Alloy from the start, not as the last module.
+- Loki + Alloy earlier in the project, not as the last module.
 
 **External sources:** official documentation only. k3s, Kubernetes (Pod Security Standards, CronJob, HPA, NetworkPolicy), Traefik v3 middlewares, Prometheus and Alertmanager rules, Grafana provisioning, MySQL 8.4 `validate_password` and `mysqldump`, Terraform AWS provider, AWS Secrets Manager, SSM Session Manager and ECR, Trivy, gitleaks, GitHub Actions (environments, `workflow_run`, artifact attestations), Keep a Changelog, Semantic Versioning.
 
