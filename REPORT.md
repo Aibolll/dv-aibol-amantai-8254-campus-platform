@@ -14,13 +14,13 @@ Evidence files are in `docs/evidence/` (flat folder, `NN-<section>-<description>
 | Field | Value | Where applied (files) |
 |---|---|---|
 | theme | Career fair booths | `README.md` (title), `app/config.py` (APP_NAME default), `app/db.py` (`Booth` model, table `booths`), `app/main.py` (`/api/booths`, `booths_total`), `.env.example`, `tests/test_app.py` |
-| resource_prefix | `dv-aibol-amantai-8254` | `compose.yaml` (project/image name), `deploy/local/*`, `terraform/variables.tf` (`prefix`) → every AWS name/`Name` tag (VPC, subnets, RTs, SG, EC2, EBS, ECR, S3, Secrets Manager), _TODO: k8s/_ |
+| resource_prefix | `dv-aibol-amantai-8254` | `compose.yaml` (project/image name), `deploy/local/*`, `terraform/variables.tf` (`prefix`) → every AWS name/`Name` tag (VPC, subnets, RTs, SG, EC2, EBS, ECR, S3, Secrets Manager), `k8s/` (`namespace.yaml`, `app/`, `mysql/`, `backup/`, `monitoring/`, `logging/`) and `ops/sync_secrets.sh` → every Kubernetes name (namespaces, deployments, services, PVCs, secrets, ConfigMaps) |
 | vpc_cidr | `10.148.0.0/16` | `terraform/variables.tf` (`vpc_cidr`, subnets `10.148.1.0/24` public, `10.148.2.0/24` private), `terraform/network.tf` |
 | db_engine | mysql | `compose.yaml` (mysql:8.4.6), `.env.example` (DB_URL), `k8s/mysql/statefulset.yaml` (self-hosted MySQL 8.4.6 + PVC), `sql/roles.mysql.sql` |
 | clickhouse_required | no | ClickHouse removed from `compose.yaml` |
 | cluster | k3s-1-node | `terraform/compute.tf` (one `aws_instance`), `terraform/user_data.sh.tftpl` (k3s server), `docs/adr/0001-single-node-k3s-on-ec2.md` |
 | logging_stack | loki-alloy | `k8s/logging/` (Loki 3.7.11 + Alloy v1.22.1), `k8s/monitoring/grafana/datasource.yaml` (Loki datasource), ADR 0009, evidence 48–50 |
-| password_min_length | 16 | `.env.example`, `app/security.py` (DEFAULT_MIN_LENGTH=16), `app/config.py` (default 16), `ops/check_password_policy.sh` + CI job `password-policy`, `tests/test_app.py`, _TODO: MySQL validate_password_ |
+| password_min_length | 16 | `.env.example`, `app/security.py` (DEFAULT_MIN_LENGTH=16), `app/config.py` (default 16), `ops/check_password_policy.sh` + CI job `password-policy`, `tests/test_app.py`, `sql/roles.mysql.sql` (`validate_password.length = 16`), evidence `37-db-weak-password-rejected.txt` |
 | password_require_symbol | no | `app/security.py` (DEFAULT_REQUIRE_SYMBOL=False), `app/config.py` (PASSWORD_REQUIRE_SYMBOL=false), CI job `password-policy`, `sql/roles.mysql.sql` (`validate_password.special_char_count = 0`), evidence 37 |
 | hpa_cpu_target | 60 | `k8s/app/hpa.yaml` (`averageUtilization: 60`), evidence 30 |
 | alert_error_rate_pct | 5 | `k8s/monitoring/alert-rules.yml` (`AppHigh5xxRate` … `> 0.05`), evidence 46 |
